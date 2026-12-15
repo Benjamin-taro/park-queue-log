@@ -10,11 +10,38 @@
 | ファイル | 役割 |
 |---|---|
 | `collect.py` | 4パークの待ち時間を1回分取得し、CSVに追記する（Python 標準ライブラリのみ） |
-| `.github/workflows/collect.yml` | GitHub Actions で5分おきに `collect.py` を実行し、`data/` の変更をコミットする。手動実行もできる |
+| `.github/workflows/collect.yml` | `collect.py` を実行し、`data/` の変更をコミットする GitHub Actions。外部の cron-job.org から5分おきに起動する（下の「5分おきの起動」を参照） |
 | `data/<パーク>/<現地の日付>.csv` | 記録したデータ |
 | `index.html` | 記録をパークの画面のように見るボード（下を参照） |
 
 手元で1回分を取るときは `python3 collect.py` を実行します。
+
+## 5分おきの起動は cron-job.org から手動実行を呼んでいる
+
+GitHub Actions の `schedule` は、このリポジトリでは一度も動きませんでした（2026-12-15、リポジトリを作ってから5時間待って0回）。そこで、外部の無料サービス [cron-job.org](https://cron-job.org/) から5分おきに `collect.yml` の手動実行（`workflow_dispatch`）を呼んでいます。`collect.yml` に `schedule` を戻すと外部からの起動と重なり、取得間隔が5分より短くなるので戻さないでください。
+
+設定するのは次の2つです。cron-job.org の画面の項目名は、この手順を書いた時点では実際の画面で確かめていません。
+
+1. GitHub でトークンを作る。Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token
+   - Repository access は Only select repositories にして、`park-queue-log` だけを選ぶ
+   - Repository permissions の Actions を Read and write にする。ほかの権限は付けない
+   - 有効期限が来ると収集が止まるので、期限の日付を控えておく
+2. cron-job.org で cronjob を作る
+   - URL: `https://api.github.com/repos/Benjamin-taro/park-queue-log/actions/workflows/collect.yml/dispatches`
+   - 実行間隔: 5分おき（これより短くしない）
+   - 詳細設定（Advanced）で、リクエストメソッドを `POST`、本文（Request body）を `{"ref":"main"}` にして、次のヘッダーを足す
+
+     | ヘッダー | 値 |
+     |---|---|
+     | `Accept` | `application/vnd.github+json` |
+     | `Authorization` | `Bearer <1で作ったトークン>` |
+     | `X-GitHub-Api-Version` | `2022-11-28` |
+     | `Content-Type` | `application/json` |
+     | `User-Agent` | `park-queue-log` |
+
+動いているかどうかは2か所で確かめます。cron-job.org の実行履歴で応答が `204` になっていること、GitHub の Actions タブに `workflow_dispatch` の collect が5分おきに増えていることです。
+
+このトークンでできるのは、このリポジトリの Actions の操作（実行、取り消し、実行記録の削除など）だけです。コードやデータは直接には書き換えられません。漏れたときや期限が切れたときは、GitHub でトークンを消して作り直し、cron-job.org の `Authorization` を差し替えます。
 
 ## 待ち時間ボード（index.html）
 
