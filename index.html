@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>パーク待ち時間ボード</title>
+<meta name="claude:search" content="テーマパークの表示待ち時間を、パーク現地の時刻と空の色といっしょに見るボード。パークを切り替え、その日の記録をタイムラインで再生できる。アトラクションごとに待ち時間の数字と一日の推移の小さなグラフが並ぶ、公式アプリの待ち時間一覧に似た画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f2,#0c1220);--card:light-dark(#ffffff,#172038);--ink:light-dark(#151b2c,#eef1f8);--mute:light-dark(#5b6377,#a4acc2);--line:light-dark(#e3e3dc,#28314d);--acc:#ff4f6d;--top:#0f1730;
+--w1:light-dark(#0b9580,#2fd0b3);--w2:light-dark(#c98a00,#ffc23d);--w3:light-dark(#e2501f,#ff7a4f);--w4:light-dark(#c01d68,#ff5e9f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+button,input{font:inherit}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}
+
+/* 上のバー */
+header{background:var(--top);color:#fff}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-block:10px}
+.brand{font-weight:800;font-size:17px;margin:0}
+.qt{margin-left:auto;font-size:14px;font-weight:700;text-decoration:none;background:#fff;color:var(--top);padding:6px 12px;border-radius:99px}
+.qt:hover,.qt:focus-visible{background:#ffe9ee}
+nav{display:flex;gap:8px;padding-bottom:12px}
+nav a{flex:none;display:grid;text-decoration:none;padding:8px 14px;border-radius:14px;background:rgba(255,255,255,.08);min-height:44px}
+nav a small{font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
+nav a span{font-weight:700;font-size:15px}
+nav a[aria-current=page]{background:#fff;color:var(--top)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* 空とパーク */
+.hero{position:relative;min-height:clamp(320px,50vh,480px);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;background:#18234a}
+.hero svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.far{fill:#2a3863;opacity:.85}
+.near{fill:#10172b}
+#lights{fill:#ffd36b}
+.info{position:relative;color:#fff;background:linear-gradient(rgba(6,10,24,0),rgba(6,10,24,.28) 35%,rgba(6,10,24,.72));padding-top:120px;padding-bottom:18px;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+.info .wrap{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 28px}
+.where{margin:0;font-size:15px;opacity:.9}
+.park{margin:0;font-size:clamp(26px,4.4vw,44px);line-height:1.1;font-weight:800}
+.clock{font-size:clamp(52px,10vw,96px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;margin:2px 0 0}
+.clock small{font-size:.38em;opacity:.8;margin-left:4px}
+.stats{display:flex;flex-wrap:wrap;gap:10px 26px;margin:0}
+.stats div{display:grid}
+.stats dt{font-size:13px;opacity:.85}
+.stats dd{margin:0;font-size:clamp(26px,4vw,38px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats dd small{font-size:.5em;margin-left:2px}
+#sMaxName{font-size:14px;font-weight:500;max-width:16em;line-height:1.35}
+.state{display:flex;align-items:center;gap:8px;font-size:14px;margin:8px 0 0}
+.live{background:var(--acc);color:#fff;font-weight:800;padding:1px 9px;border-radius:99px;text-shadow:none}
+.live.off{background:rgba(255,255,255,.2)}
+
+/* 一日の流れ */
+.day{padding-top:22px}
+.dayhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px}
+.dayhead h2{margin:0;font-size:19px}
+.dayhead p{margin:0;color:var(--mute);font-size:14px}
+.chart{position:relative;height:120px;margin-top:10px;background:var(--card);border-radius:16px;touch-action:pan-y;cursor:pointer;padding:10px 0 24px}
+.chart svg{width:100%;height:100%;display:block;overflow:visible}
+#avgPath{fill:none;stroke:var(--acc);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+#openPath{fill:none;stroke:var(--mute);stroke-width:1.2;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+#cmark{position:absolute;top:6px;bottom:20px;width:2px;background:var(--ink);transform:translateX(-1px);pointer-events:none}
+#ticks{position:absolute;left:0;right:0;bottom:2px;height:18px;font-size:13px;color:var(--mute)}
+#ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin:6px 0 0}
+.legend span{white-space:nowrap}
+.legend i{display:inline-block;width:18px;height:0;border-top:3px solid var(--acc);vertical-align:middle;margin-right:6px}
+.legend i.o{border-top:2px dashed var(--mute)}
+
+/* 操作バー */
+.ctl{position:sticky;top:0;z-index:5;background:var(--bg);padding-block:10px;border-bottom:1px solid var(--line)}
+.ctl .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.hot{background:var(--acc);border-color:var(--acc);color:#fff}
+#slider{flex:1 1 140px;accent-color:var(--acc);min-height:44px}
+#when{font-weight:800;font-variant-numeric:tabular-nums;min-width:4.2em}
+#date{min-height:44px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
+.opts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.chk{display:flex;align-items:center;gap:6px;min-height:44px;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+
+/* アトラクション */
+main{padding-block:16px 40px}
+.land h3{font-size:18px;margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+.ride{background:var(--card);border-radius:16px;padding:14px 14px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;box-shadow:0 1px 0 var(--line),0 8px 20px -16px rgba(0,0,0,.5);transition:opacity .2s}
+.ride h4{margin:0;font-size:16px;line-height:1.35;font-weight:700}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:0 8px;border-radius:99px;background:var(--line);margin-top:4px}
+.area{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.val{grid-column:2;grid-row:1/span 2;text-align:right;white-space:nowrap}
+.num{font-size:42px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.unit{font-size:14px;font-weight:700;margin-left:2px}
+.diff{display:block;font-size:14px;font-weight:700;min-height:1.4em}
+.up{color:var(--w3)}.down{color:var(--w1)}
+.l1{color:var(--w1)}.l2{color:var(--w2)}.l3{color:var(--w3)}.l4{color:var(--w4)}
+.ride[hidden]{display:none}
+.ride.closed{opacity:.55}
+.ride.closed .num{font-size:20px;color:var(--mute)}
+.ride.closed .unit{display:none}
+.spark{grid-column:1/-1;position:relative;height:34px;margin-top:8px}
+.spark svg{width:100%;height:100%;display:block}
+.spark path{fill:none;stroke:var(--mute);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.mark{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--acc);transform:translateX(-1px)}
+.upd{grid-column:1/-1;margin:2px 0 0;font-size:13px;color:var(--mute);min-height:0}
+.upd:empty{display:none}
+.msg{background:var(--card);border-radius:16px;padding:28px 20px;text-align:center;color:var(--mute);font-size:16px}
+.flash{animation:fl .6s}
+@keyframes fl{from{background:color-mix(in srgb,var(--acc) 22%,var(--card))}}
+
+footer{background:var(--top);color:#cfd5e6;padding-block:24px 32px;font-size:14px}
+footer ul{margin:0;padding-left:1.2em;max-width:70ch}
+footer li{margin:4px 0}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}.ride{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="band"><div class="wrap">
+    <div class="bar">
+      <p class="brand">パーク待ち時間ボード</p>
+      <a class="qt" href="https://queue-times.com/" rel="noopener">Powered by Queue-Times.com</a>
+    </div>
+    <nav class="scroll" id="tabs" aria-label="パーク"></nav>
+  </div></div>
+</header>
+
+<section class="hero" aria-label="パークの今">
+  <svg viewBox="0 0 1200 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs><linearGradient id="sg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="320"><stop id="g0" offset="0" stop-color="#0a1230"/><stop id="g1" offset="1" stop-color="#1f2b5a"/></linearGradient></defs>
+    <rect width="1200" height="320" fill="url(#sg)"/>
+    <g id="stars" fill="#fff"></g>
+    <circle id="sun" r="24" fill="#ffe08a" cx="-100" cy="-100"/>
+    <g id="moon"><circle cx="985" cy="74" r="19" fill="#f3f0de"/><circle cx="995" cy="67" r="17" fill="url(#sg)"/></g>
+    <path class="far" d="M0 252 Q120 216 260 240 T540 232 T820 238 T1080 226 T1200 236 V320 H0Z"/>
+    <g class="near">
+      <rect y="292" width="1200" height="28"/>
+      <circle cx="90" cy="282" r="26"/><circle cx="132" cy="274" r="32"/><circle cx="176" cy="286" r="22"/>
+      <circle cx="1110" cy="280" r="28"/><circle cx="1152" cy="286" r="24"/><circle cx="1188" cy="278" r="22"/>
+      <path d="M215 300V252A48 48 0 0 1 311 252V300Z"/><polygon points="259,206 263,178 267,206"/>
+      <rect x="540" y="196" width="120" height="100"/>
+      <rect x="585" y="128" width="30" height="70"/><polygon points="580,130 600,72 620,130"/>
+      <rect x="528" y="168" width="24" height="128"/><polygon points="523,170 540,126 557,170"/>
+      <rect x="648" y="168" width="24" height="128"/><polygon points="643,170 660,126 677,170"/>
+      <rect x="562" y="158" width="18" height="40"/><polygon points="558,160 571,128 584,160"/>
+      <rect x="620" y="158" width="18" height="40"/><polygon points="616,160 629,128 642,160"/>
+      <rect x="599" y="54" width="2" height="20"/><polygon points="601,54 615,59 601,64"/>
+      <path d="M720 300V262H800V300Z"/><polygon points="712,264 760,230 808,264"/>
+      <polygon points="820,300 876,214 900,226 944,166 980,208 1002,196 1060,300"/>
+    </g>
+    <g id="lights">
+      <rect x="594" y="140" width="4" height="9"/><rect x="602" y="140" width="4" height="9"/>
+      <rect x="536" y="190" width="5" height="9"/><rect x="659" y="190" width="5" height="9"/>
+      <rect x="568" y="172" width="4" height="8"/><rect x="627" y="172" width="4" height="8"/>
+      <path d="M588 296V278A12 12 0 0 1 612 278V296Z" opacity=".8"/>
+      <rect x="238" y="262" width="7" height="11"/><rect x="259" y="262" width="7" height="11"/><rect x="280" y="262" width="7" height="11"/>
+      <g id="bulbs"></g>
+    </g>
+  </svg>
+  <div class="info band"><div class="wrap">
+    <div>
+      <p class="where" id="where"></p>
+      <h1 class="park" id="parkName"></h1>
+      <p class="clock" id="clock">--:--</p>
+      <p class="state"><span class="live" id="liveTag">LIVE</span><span id="state">読み込み中…</span></p>
+    </div>
+    <dl class="stats">
+      <div><dt>営業中</dt><dd id="sOpen">—</dd></div>
+      <div><dt>平均待ち</dt><dd id="sAvg">—</dd></div>
+      <div><dt>いちばん長い</dt><dd id="sMax">—</dd><span id="sMaxName"></span></div>
+    </dl>
+  </div></div>
+</section>
+
+<section class="day band" aria-label="一日の流れ"><div class="wrap">
+  <div class="dayhead"><h2>この日の流れ</h2><p id="range"></p></div>
+  <div class="chart" id="chart" role="img" aria-label="この日の平均待ち時間の推移。クリックかドラッグでその時刻に移動">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path id="openPath"/><path id="avgPath"/></svg>
+    <i id="cmark"></i><div id="ticks"></div>
+  </div>
+  <p class="legend"><span><i></i>平均待ち（営業中のアトラクション）</span><span><i class="o"></i>営業中の数</span></p>
+</div></section>
+
+<div class="ctl band"><div class="wrap">
+  <button class="btn" id="play" type="button">再生</button>
+  <input type="range" id="slider" min="0" max="0" value="0" aria-label="表示する時刻">
+  <span id="when">--:--</span>
+  <button class="btn hot" id="goLive" type="button" hidden>LIVE に戻る</button>
+</div></div>
+
+<main class="band"><div class="wrap">
+  <div class="opts">
+    <button class="btn" id="byLand" type="button" aria-pressed="true">エリア別</button>
+    <button class="btn" id="byWait" type="button" aria-pressed="false">待ち時間順</button>
+    <label class="chk"><input type="checkbox" id="hideClosed">休止を隠す</label>
+    <input type="date" id="date" aria-label="日付（パーク現地）">
+  </div>
+  <div id="board"></div>
+</div></main>
+
+<footer class="band"><div class="wrap">
+  <ul>
+    <li>表示待ち時間（分）です。Queue-Times.com から5分おきに取った記録を、GitHub の <a id="repoLink" href="#">park-queue-log</a> から読み込み、開いている間も5分ごとに読み直します。</li>
+    <li>休止中のアトラクションは記録上 0分 なので「休止」と出しています。シングルライダーは別の列として並べ、平均といちばん長い待ちの計算からは外しています。</li>
+    <li>「値の更新」は、その値が Queue-Times 側で最後に更新された時刻です。30分以上前のときだけ出します。</li>
+  </ul>
+</div></footer>
+
+<script>
+{
+// ── 設定 ─────────────────────────────────────────────
+const OWNER = 'Benjamin-taro', REPO = 'park-queue-log', BRANCH = 'main';
+const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/data/`;
+const PARKS = [
+  {key:'paris-park', folder:'paris-disneyland-park', name:'ディズニーランド・パーク', city:'パリ', tz:'Europe/Paris', lat:48.8722, lon:2.7758},
+  {key:'paris-adventure', folder:'paris-adventure-world', name:'ディズニー・アドベンチャー・ワールド', city:'パリ', tz:'Europe/Paris', lat:48.8673, lon:2.7790},
+  {key:'tdl', folder:'tokyo-disneyland', name:'東京ディズニーランド', city:'東京', tz:'Asia/Tokyo', lat:35.6348, lon:139.8793},
+  {key:'tds', folder:'tokyo-disneysea', name:'東京ディズニーシー', city:'東京', tz:'Asia/Tokyo', lat:35.6271, lon:139.8891},
+];
+const REFRESH_MS = 5 * 60e3;
+
+// ── 小道具 ───────────────────────────────────────────
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtCache = new Map();
+const fmt = (tz, o, loc = 'en-GB') => { const k = loc + tz + JSON.stringify(o); if (!fmtCache.has(k)) fmtCache.set(k, new Intl.DateTimeFormat(loc, {timeZone: tz, hourCycle: 'h23', ...o})); return fmtCache.get(k); };
+const hm = (tz, ms) => fmt(tz, {hour:'2-digit', minute:'2-digit'}).format(ms);
+const ymd = (tz, ms = Date.now()) => new Intl.DateTimeFormat('en-CA', {timeZone: tz, year:'numeric', month:'2-digit', day:'2-digit'}).format(ms);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const isSR = name => /single rider/i.test(name);
+const level = w => w < 0 ? '' : w <= 15 ? 'l1' : w <= 40 ? 'l2' : w <= 70 ? 'l3' : 'l4';
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = (() => { try { return JSON.parse(localStorage.getItem('pql') || '{}'); } catch { return {}; } })();
+const save = () => { try { localStorage.setItem('pql', JSON.stringify(store)); } catch {} };
+
+// ── 状態 ─────────────────────────────────────────────
+let park, date, follow = true, data = null, idx = 0, live = true, loading = false, loadedAt = 0, timer = null;
+let sort = store.sort || 'land', hideClosed = !!store.hideClosed;
+const nodes = new Map();
+
+// ── CSV ──────────────────────────────────────────────
+function parseCSV(t) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+    else if (c !== '\r') f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+
+function build(rows) {
+  const head = rows.shift() || [], c = Object.fromEntries(head.map((k, i) => [k, i]));
+  const bySnap = new Map(), rides = new Map();
+  for (const r of rows) {
+    if (r.length < 8) continue;
+    const t = r[c.fetched_at_utc];
+    let s = bySnap.get(t); if (!s) bySnap.set(t, s = {ms: Date.parse(t), v: new Map()});
+    const id = r[c.ride_id];
+    rides.set(id, {id, name: r[c.ride_name], land: r[c.land] || 'その他', sr: isSR(r[c.ride_name])});
+    s.v.set(id, {open: r[c.is_open] === '1', wait: +r[c.wait_time] || 0, upd: r[c.last_updated]});
+  }
+  const snaps = [...bySnap.values()].sort((a, b) => a.ms - b.ms);
+  if (!snaps.length) return null;
+  let maxW = 30, maxAvg = 20, total = 0;
+  for (const s of snaps) {
+    const main = [...s.v.entries()].filter(([id]) => !rides.get(id).sr).map(([, x]) => x);
+    const open = main.filter(x => x.open);
+    s.total = main.length; s.open = open.length;
+    s.avg = open.length ? open.reduce((a, x) => a + x.wait, 0) / open.length : null;
+    total = Math.max(total, s.total);
+    if (s.avg > maxAvg) maxAvg = s.avg;
+    for (const x of s.v.values()) if (x.open && x.wait > maxW) maxW = x.wait;
+  }
+  const t0 = snaps[0].ms, span = Math.max(snaps.at(-1).ms - t0, 1);
+  const xs = snaps.map(s => snaps.length > 1 ? (s.ms - t0) / span * 100 : 50);
+  return {snaps, rides: [...rides.values()], xs, maxW, maxAvg, total};
+}
+
+function linePath(vals, xs, max, h, pad = 2) {
+  let d = '', pen = false;
+  vals.forEach((v, i) => {
+    if (v == null) { pen = false; return; }
+    d += (pen ? 'L' : 'M') + xs[i].toFixed(2) + ' ' + (h - pad - v / max * (h - pad * 2)).toFixed(1);
+    pen = true;
+  });
+  return d;
+}
+
+// ── 空（太陽の高さで色を決める）──────────────────────
+function sun(ms, lat, lon) {
+  const n = (ms - 946728000000) / 864e5, rad = Math.PI / 180;
+  const L = 280.46 + 0.9856474 * n, g = (357.528 + 0.9856003 * n) * rad;
+  const lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad, eps = 23.439 * rad;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+  const gmst = 18.697374558 + 24.06570982441908 * n;
+  let H = ((gmst * 15 + lon) * rad - ra) % (2 * Math.PI);
+  if (H > Math.PI) H -= 2 * Math.PI; if (H < -Math.PI) H += 2 * Math.PI;
+  const la = lat * rad;
+  const alt = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H)) / rad;
+  return {alt, H};
+}
+const SKY = [[-18,'#070e26','#141f45'],[-8,'#18214f','#463b78'],[-2,'#33509a','#e7845e'],[4,'#3d7fcb','#f2bd86'],[14,'#2c7ad0','#a6d4f4']];
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+function skyColors(alt) {
+  if (alt <= SKY[0][0]) return SKY[0].slice(1);
+  for (let i = 1; i < SKY.length; i++) if (alt <= SKY[i][0]) {
+    const [a0, t0, h0] = SKY[i - 1], [a1, t1, h1] = SKY[i], t = (alt - a0) / (a1 - a0);
+    return [mix(t0, t1, t), mix(h0, h1, t)];
+  }
+  return SKY.at(-1).slice(1);
+}
+function paintSky(ms) {
+  const {alt, H} = sun(ms, park.lat, park.lon);
+  const [top, hor] = skyColors(alt);
+  $('#g0').setAttribute('stop-color', top); $('#g1').setAttribute('stop-color', hor);
+  $('#stars').style.opacity = clamp((-alt - 3) / 9, 0, 1);
+  $('#lights').style.opacity = clamp((3 - alt) / 8, 0, 1);
+  $('#moon').style.opacity = clamp((-alt - 2) / 6, 0, 1);
+  const s = $('#sun');
+  s.setAttribute('cx', (600 + H / Math.PI * 760).toFixed(0));
+  s.setAttribute('cy', (262 - alt * 7.5).toFixed(0));
+}
+{ // 星と電飾は一度だけ置く
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  $('#stars').innerHTML = Array.from({length: 60}, () => `<circle cx="${(rnd() * 1200).toFixed(0)}" cy="${(8 + rnd() * 170).toFixed(0)}" r="${(0.6 + rnd()).toFixed(1)}" opacity="${(0.4 + rnd() * 0.6).toFixed(2)}"/>`).join('');
+  const bulbs = [];
+  for (let x = 716; x <= 804; x += 11) bulbs.push(`<circle cx="${x}" cy="266" r="2.2"/>`);
+  for (let x = 30; x < 1200; x += 64) bulbs.push(`<circle cx="${x}" cy="289" r="2"/>`);
+  $('#bulbs').innerHTML = bulbs.join('');
+}
+
+// ── 描画 ─────────────────────────────────────────────
+function renderTabs() {
+  $('#tabs').innerHTML = PARKS.map(p => `<a href="#${p.key}"${p === park ? ' aria-current="page"' : ''}><small data-tz="${p.tz}">${p.city} ${hm(p.tz, Date.now())}</small><span>${p.name}</span></a>`).join('');
+  $('#tabs [aria-current]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+}
+function tickTabs() {
+  for (const el of document.querySelectorAll('#tabs small')) {
+    const p = PARKS.find(x => x.tz === el.dataset.tz);
+    el.textContent = `${p.city} ${hm(p.tz, Date.now())}`;
+  }
+}
+
+function renderHero() {
+  const s = data?.snaps[idx];
+  const ms = live || !s ? Date.now() : s.ms;
+  $('#where').textContent = `${park.city}・${fmt(park.tz, {month:'long', day:'numeric', weekday:'short'}, 'ja-JP').format(ms)}`;
+  $('#parkName').textContent = park.name;
+  $('#clock').innerHTML = esc(hm(park.tz, ms)) + (live ? `<small>${esc(String(fmt(park.tz, {second:'2-digit'}).format(ms)).padStart(2, '0'))}</small>` : '');
+  paintSky(ms);
+  const tag = $('#liveTag');
+  tag.className = 'live' + (live ? '' : ' off');
+  tag.textContent = live ? 'LIVE' : '記録';
+  if (!s) { ['#sOpen', '#sAvg', '#sMax'].forEach(k => $(k).textContent = '—'); $('#sMaxName').textContent = ''; return; }
+  const ago = Math.round((Date.now() - s.ms) / 6e4);
+  $('#state').textContent = live ? `最新の記録 ${hm(park.tz, s.ms)}（${ago}分前）` : `${hm(park.tz, s.ms)} の記録を表示中`;
+  $('#sOpen').innerHTML = s.open ? `${s.open}<small>/ ${s.total}</small>` : 'クローズ';
+  $('#sAvg').innerHTML = s.avg != null ? `${Math.round(s.avg)}<small>分</small>` : '—';
+  let best = null;
+  for (const [id, x] of s.v) { const r = data.rides.find(r => r.id === id); if (x.open && !r.sr && (!best || x.wait > best.x.wait)) best = {x, r}; }
+  $('#sMax').innerHTML = best ? `${best.x.wait}<small>分</small>` : '—';
+  $('#sMaxName').textContent = best ? best.r.name : '';
+}
+
+function renderDay() {
+  const ticks = $('#ticks');
+  if (!data) { $('#avgPath').setAttribute('d', ''); $('#openPath').setAttribute('d', ''); ticks.innerHTML = ''; $('#range').textContent = ''; return; }
+  const {snaps, xs} = data;
+  $('#avgPath').setAttribute('d', linePath(snaps.map(s => s.avg), xs, data.maxAvg * 1.1, 100, 4));
+  $('#openPath').setAttribute('d', linePath(snaps.map(s => s.open), xs, Math.max(data.total, 1), 100, 4));
+  let marks = [], prev = null;
+  snaps.forEach((s, i) => { const h = parseInt(fmt(park.tz, {hour:'numeric'}).format(s.ms), 10); if (prev !== null && h !== prev) marks.push([xs[i], h]); prev = h; });
+  if (marks.length > 12) marks = marks.filter(([, h]) => h % 3 === 0);
+  else if (marks.length > 7) marks = marks.filter(([, h]) => h % 2 === 0);
+  ticks.innerHTML = marks.map(([x, h]) => `<span style="left:${x}%">${h}時</span>`).join('');
+  $('#range').textContent = `${hm(park.tz, snaps[0].ms)}〜${hm(park.tz, snaps.at(-1).ms)}（${park.city}時間）・記録 ${snaps.length} 回${snaps.length < 2 ? '（記録がたまると線が出ます）' : ''}`;
+  const sl = $('#slider'); sl.max = snaps.length - 1;
+}
+
+function rideCard(r) {
+  const vals = data.snaps.map(s => { const x = s.v.get(r.id); return x && x.open ? x.wait : null; });
+  const name = r.sr ? r.name.replace(/\s*single rider\s*$/i, '') : r.name;
+  return `<article class="ride" data-id="${esc(r.id)}">
+    <div><h4>${esc(name)}</h4>${r.sr ? '<span class="tag">シングルライダー</span>' : ''}${sort === 'wait' ? `<span class="area">${esc(r.land)}</span>` : ''}</div>
+    <div class="val"><b class="num"></b><span class="unit">分</span><span class="diff"></span></div>
+    <div class="spark"><svg viewBox="0 0 100 34" preserveAspectRatio="none"><path d="${linePath(vals, data.xs, data.maxW, 34)}"/></svg><i class="mark"></i></div>
+    <p class="upd"></p>
+  </article>`;
+}
+
+function renderBoard() {
+  const board = $('#board'); nodes.clear();
+  if (!data) return;
+  let groups;
+  if (sort === 'land') {
+    const m = new Map();
+    for (const r of data.rides) { if (!m.has(r.land)) m.set(r.land, []); m.get(r.land).push(r); }
+    groups = [...m].map(([land, rs]) => [land, rs.sort((a, b) => a.name.localeCompare(b.name))]);
+  } else groups = [['', data.rides]];
+  board.innerHTML = groups.map(([land, rs]) => `<section class="land">${land ? `<h3>${esc(land)}</h3>` : '<h3>待ち時間の長い順</h3>'}<div class="grid">${rs.map(rideCard).join('')}</div></section>`).join('');
+  for (const el of board.querySelectorAll('.ride')) nodes.set(el.dataset.id, {el, num: el.querySelector('.num'), diff: el.querySelector('.diff'), mark: el.querySelector('.mark'), upd: el.querySelector('.upd'), last: undefined});
+  renderValues(false);
+}
+
+function renderValues(animate = false) {
+  if (!data) return;
+  const s = data.snaps[idx], prev = data.snaps[idx - 1], x0 = data.xs[idx] + '%';
+  const score = new Map();
+  for (const [id, n] of nodes) {
+    const x = s.v.get(id), p = prev?.v.get(id), open = !!x?.open;
+    const text = open ? String(x.wait) : x ? '休止' : '記録なし';
+    if (animate && !reduceMotion && n.last !== undefined && n.last !== text) { n.el.classList.remove('flash'); void n.el.offsetWidth; n.el.classList.add('flash'); }
+    n.last = text;
+    n.num.textContent = text;
+    n.num.className = 'num ' + level(open ? x.wait : -1);
+    n.el.classList.toggle('closed', !open);
+    n.el.hidden = hideClosed && !open;
+    const d = open && p?.open ? x.wait - p.wait : 0;
+    n.diff.textContent = d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : '';
+    n.diff.className = 'diff ' + (d > 0 ? 'up' : d < 0 ? 'down' : '');
+    n.mark.style.left = x0;
+    const upd = x ? Date.parse(x.upd) : NaN;
+    n.upd.textContent = open && s.ms - upd > 30 * 6e4 ? `値の更新 ${hm(park.tz, upd)}` : '';
+    score.set(id, open ? x.wait : -1);
+  }
+  if (sort === 'wait') for (const g of document.querySelectorAll('#board .grid')) {
+    [...g.children].sort((a, b) => score.get(b.dataset.id) - score.get(a.dataset.id)).forEach(e => g.appendChild(e));
+  }
+  $('#cmark').style.left = x0;
+  $('#slider').value = idx;
+  $('#when').textContent = hm(park.tz, s.ms);
+  $('#goLive').hidden = live;
+  $('#goLive').textContent = follow ? 'LIVE に戻る' : '今日を見る';
+}
+
+function showMessage(text) {
+  $('#board').innerHTML = `<p class="msg">${esc(text)}</p>`;
+  nodes.clear();
+  $('#state').textContent = text;
+  $('#when').textContent = '--:--';
+  $('#goLive').hidden = follow;
+  $('#goLive').textContent = '今日を見る';
+}
+
+// ── 動き ─────────────────────────────────────────────
+function setIdx(i) {
+  if (!data) return;
+  idx = clamp(i, 0, data.snaps.length - 1);
+  live = follow && idx === data.snaps.length - 1;
+  renderHero(); renderValues(false);
+}
+function stop() { clearInterval(timer); timer = null; $('#play').textContent = '再生'; }
+function play() {
+  if (timer) return stop();
+  if (!data) return;
+  if (idx >= data.snaps.length - 1) setIdx(0);
+  $('#play').textContent = '一時停止';
+  timer = setInterval(() => { if (idx >= data.snaps.length - 1) return stop(); setIdx(idx + 1); }, reduceMotion ? 900 : 320);
+}
+
+async function load() {
+  const p = park, d = date;
+  loading = true; loadedAt = Date.now();
+  const keepMs = data && !live ? data.snaps[idx].ms : null;
+  if (!data) $('#state').textContent = '読み込み中…';
+  try {
+    const res = await fetch(`${RAW}${p.folder}/${d}.csv?v=${Math.floor(Date.now() / REFRESH_MS)}`);
+    if (res.status === 404) throw new Error(`${d}（${p.city}時間）の記録はまだありません`);
+    if (!res.ok) throw new Error(`読み込みに失敗しました（HTTP ${res.status}）`);
+    const reader = res.body.getReader(), chunks = []; let got = 0;
+    for (;;) {
+      const {done, value} = await reader.read(); if (done) break;
+      chunks.push(value); got += value.length;
+      if (!data) $('#state').textContent = `読み込み中… ${Math.round(got / 1024)} KB`;
+    }
+    if (p !== park || d !== date) return;
+    const next = build(parseCSV(await new Blob(chunks).text()));
+    if (!next) throw new Error('この日の記録は空です');
+    const sameDay = data && data.key === p.key + d;
+    data = next; data.key = p.key + d;
+    if (keepMs != null) { idx = data.snaps.findIndex(s => s.ms >= keepMs); if (idx < 0) idx = data.snaps.length - 1; }
+    else idx = data.snaps.length - 1;
+    live = follow && idx === data.snaps.length - 1;
+    renderDay(); renderHero();
+    if (sameDay && nodes.size === data.rides.length) renderValues(live); else renderBoard(); // 新しい記録が届いたときだけ光らせる
+  } catch (e) {
+    if (p !== park || d !== date) return;
+    data = null; renderDay(); renderHero(); showMessage(e instanceof TypeError ? '記録を読み込めませんでした。ネットワークを確かめてください' : e.message);
+  } finally { loading = false; }
+}
+
+function selectPark(key) {
+  const p = PARKS.find(x => x.key === key) || PARKS[0];
+  stop();
+  park = p; store.park = p.key; save();
+  date = ymd(p.tz); follow = true; data = null; live = true;
+  const di = $('#date'); di.max = date; di.value = date;
+  renderTabs(); renderHero(); renderDay(); $('#board').innerHTML = ''; nodes.clear();
+  load();
+}
+
+function defaultPark() {
+  const hTokyo = parseInt(fmt('Asia/Tokyo', {hour:'numeric'}).format(Date.now()), 10);
+  return hTokyo >= 8 && hTokyo < 22 ? 'tdl' : 'paris-park';
+}
+
+// ── イベント ─────────────────────────────────────────
+$('#repoLink').href = `https://github.com/${OWNER}/${REPO}`;
+$('#play').addEventListener('click', play);
+$('#slider').addEventListener('input', e => { stop(); setIdx(+e.target.value); });
+$('#goLive').addEventListener('click', () => {
+  stop();
+  if (!follow) { date = ymd(park.tz); follow = true; $('#date').value = date; data = null; return load(); }
+  if (data) setIdx(data.snaps.length - 1);
+});
+$('#date').addEventListener('change', e => {
+  if (!e.target.value) return;
+  stop(); date = e.target.value; follow = date === ymd(park.tz); data = null; live = follow;
+  $('#board').innerHTML = ''; nodes.clear(); load();
+});
+const setSort = s => { sort = s; store.sort = s; save(); $('#byLand').setAttribute('aria-pressed', s === 'land'); $('#byWait').setAttribute('aria-pressed', s === 'wait'); renderBoard(); };
+$('#byLand').addEventListener('click', () => setSort('land'));
+$('#byWait').addEventListener('click', () => setSort('wait'));
+$('#hideClosed').checked = hideClosed;
+$('#hideClosed').addEventListener('change', e => { hideClosed = e.target.checked; store.hideClosed = hideClosed; save(); renderValues(false); });
+const chart = $('#chart');
+const seek = e => {
+  if (!data) return;
+  const r = chart.getBoundingClientRect(), f = (e.clientX - r.left) / r.width * 100;
+  let best = 0; data.xs.forEach((x, i) => { if (Math.abs(x - f) < Math.abs(data.xs[best] - f)) best = i; });
+  stop(); setIdx(best);
+};
+chart.addEventListener('pointerdown', e => { chart.setPointerCapture(e.pointerId); seek(e); });
+chart.addEventListener('pointermove', e => { if (e.buttons) seek(e); });
+document.addEventListener('keydown', e => {
+  if (!data || /input|select|textarea/i.test(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft') { stop(); setIdx(idx - 1); }
+  if (e.key === 'ArrowRight') { stop(); setIdx(idx + 1); }
+});
+addEventListener('hashchange', () => selectPark(location.hash.slice(1)));
+
+setInterval(() => {
+  tickTabs();
+  if (live) renderHero();
+  if (follow && date !== ymd(park.tz)) { date = ymd(park.tz); $('#date').max = date; $('#date').value = date; data = null; load(); return; }
+  if (follow && !loading && Date.now() - loadedAt > REFRESH_MS) load();
+}, 1000);
+
+setSort(sort);
+selectPark(location.hash.slice(1) || store.park || defaultPark());
+}
+</script>
+</body>
+</html>
