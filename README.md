@@ -22,6 +22,9 @@
 GitHub 上の `data/` から CSV を読み込み、開いている間は5分ごとに読み直します。
 その日の記録はタイムラインで再生でき、アトラクションごとに一日の推移も出ます。
 
+公開先: https://benjamin-taro.github.io/park-queue-log/
+（`.github/workflows/pages.yml` が、`index.html` を変えたときだけ公開し直します）
+
 手元で見るときは、リポジトリの直下で次を実行して http://localhost:8000/ を開きます。
 
 ```bash
