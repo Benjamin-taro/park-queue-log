@@ -158,10 +158,15 @@ main{padding-block:16px 40px}
 .mapctl .btn{width:44px;padding:0;font-size:20px;line-height:1}
 .mapctl .btn.all{font-size:12px}
 .osm{position:absolute;right:8px;bottom:6px;z-index:3;margin:0;font-size:11px;background:light-dark(rgba(255,255,255,.8),rgba(12,18,32,.8));padding:1px 6px;border-radius:6px}
-.sheet{position:absolute;left:12px;bottom:12px;z-index:4;width:min(380px,calc(100% - 24px));display:grid;gap:8px;cursor:auto}
+.sheet{position:absolute;left:12px;bottom:12px;z-index:4;width:min(380px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;cursor:auto;border-radius:16px}
+.sheet>*{flex:none}
 .sheet[hidden]{display:none}
-.sheet .ride{box-shadow:0 10px 28px -8px rgba(0,0,0,.5)}
-.sheet .x{justify-self:end;min-height:36px;padding:0 12px;font-size:14px}
+.sheet .ride{box-shadow:0 10px 28px -8px rgba(0,0,0,.5);opacity:1}  /* 地図の上では休止でも薄くしない（下の地図が透けて読みにくい） */
+.sheet .x{position:sticky;top:0;z-index:1;align-self:flex-end;min-height:36px;padding:0 12px;font-size:14px}
+.shot{position:relative;margin:0;border-radius:16px;overflow:hidden;background:var(--line);aspect-ratio:16/9;max-height:30vh;box-shadow:0 10px 28px -8px rgba(0,0,0,.5)}
+.shot img{display:block;width:100%;height:100%;object-fit:cover}
+.shot figcaption{position:absolute;right:8px;bottom:6px;max-width:calc(100% - 16px);font-size:11px;color:#fff;background:rgba(6,10,24,.55);padding:1px 8px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot a{color:inherit}
 .maphint{margin:6px 0 0;font-size:13px;color:var(--mute)}
 .unplaced{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0;font-size:14px;color:var(--mute)}
 .unplaced:empty{display:none}
@@ -287,6 +292,7 @@ footer li{margin:4px 0}
     <li>「値の更新」は、その値が Queue-Times 側で最後に更新された時刻です。30分以上前のときだけ出します。</li>
     <li id="photoCredits"></li>
     <li>園内マップは <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap contributors</a> の地図データ（ODbL）から描いています。ピンの位置はおおよそです。</li>
+    <li>ピンを押したときのアトラクションの写真は、Wikimedia Commons の自由ライセンスの写真を、Wikimedia から直接読み込み、枠に合わせて切り取って出しています。撮影者とライセンスは写真の右下に出しています。</li>
   </ul>
 </div></footer>
 
@@ -355,6 +361,7 @@ let park, date, follow = true, data = null, idx = 0, live = true, loading = fals
 let sort = store.sort || 'land', hideClosed = !!store.hideClosed;
 let view = store.view === 'list' ? 'list' : 'map', selected = null;   // selected: 開いているピンの ride_id（空白区切り）
 const nodes = new Map(), sheetNodes = [], pins = new Map();
+let ridePhotos = null;  // ride-photos.json。初めてピンを開いたときに読む
 const cam = {k: 1, x: 0, y: 0, w: 0, h: 0, fitted: false};           // 地図の拡大率と位置
 
 // ── CSV ──────────────────────────────────────────────
@@ -651,12 +658,24 @@ function renderPins() {
   $('#unplaced').innerHTML = rest.length ? '地図に位置がないもの：' + rest.map(r => `<button class="chip" type="button" data-ids="${esc(r.id)}">${esc(r.name)}</button>`).join('') : '';
 }
 
+// アトラクションの写真は Wikimedia Commons の縮小版を直接読み込む（tools/ride_photos.py が一覧を作る）。
+// 読み込めない写真（Commons で削除されたものなど）は枠ごと消す
+const ridePhoto = p => `<figure class="shot"><img src="${esc(p.src)}" srcset="${esc(p.src)} 500w, ${esc(p.src2)} 960w" sizes="380px" alt="" decoding="async" style="object-position:${esc(p.pos || '50% 50%')}" onerror="this.parentNode.remove()">`
+  + `<figcaption><a href="${esc(p.page)}" rel="noopener">写真: ${esc(p.by)}</a> / ${p.licUrl ? `<a href="${esc(p.licUrl)}" rel="noopener">${esc(p.lic)}</a>` : esc(p.lic)}</figcaption></figure>`;
+async function loadRidePhotos() {
+  ridePhotos = {};
+  try { ridePhotos = await (await fetch('ride-photos.json')).json(); } catch { return; }
+  if (selected) { renderSheet(); renderValues(false); }
+}
+
 function renderSheet() {
   const sh = $('#sheet');
   sheetNodes.length = 0;
   const rs = selected && data ? selected.split(' ').map(id => data.byId.get(id)).filter(Boolean) : [];
+  if (rs.length && !ridePhotos) loadRidePhotos();
+  const photo = rs.length && ridePhotos?.[rs[0].id];
   sh.hidden = !rs.length;
-  sh.innerHTML = rs.length ? '<button class="btn x" type="button">閉じる ×</button>' + rs.map(r => rideCard(r, true)).join('') : '';
+  sh.innerHTML = rs.length ? '<button class="btn x" type="button">閉じる ×</button>' + (photo ? ridePhoto(photo) : '') + rs.map(r => rideCard(r, true)).join('') : '';
   for (const el of sh.querySelectorAll('.ride')) sheetNodes.push(cardNode(el));
 }
 
