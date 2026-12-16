@@ -35,8 +35,13 @@ nav a[aria-current=page]{background:#fff;color:var(--top)}
 a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 
 /* 空とパーク */
-.hero{position:relative;min-height:clamp(320px,50vh,480px);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;background:#18234a}
+.hero{position:relative;min-height:clamp(340px,60vh,580px);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;background:#18234a}
 .hero svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* 写真は昼・夕方・夜を重ねておき、太陽の高さで透明度を変える。読み込めないときは下の絵が見える */
+.photos img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.5s ease}
+@media (prefers-reduced-motion: reduce){.photos img{transition:none}}
+.credit{position:absolute;top:8px;right:12px;z-index:1;margin:0;max-width:70%;text-align:right;font-size:11px;color:#fff;background:rgba(6,10,24,.45);padding:2px 8px;border-radius:99px}
+.credit a{color:inherit}
 .far{fill:#2a3863;opacity:.85}
 .near{fill:#10172b}
 #lights{fill:#ffd36b}
@@ -163,6 +168,8 @@ footer li{margin:4px 0}
       <g id="bulbs"></g>
     </g>
   </svg>
+  <div class="photos" id="photos" aria-hidden="true"></div>
+  <p class="credit" id="credit"></p>
   <div class="info band"><div class="wrap">
     <div>
       <p class="where" id="where"></p>
@@ -209,6 +216,7 @@ footer li{margin:4px 0}
     <li>表示待ち時間（分）です。Queue-Times.com から5分おきに取った記録を、GitHub の <a id="repoLink" href="#">park-queue-log</a> から読み込み、開いている間も5分ごとに読み直します。</li>
     <li>休止中のアトラクションは記録上 0分 なので「休止」と出しています。シングルライダーは別の列として並べ、平均といちばん長い待ちの計算からは外しています。</li>
     <li>「値の更新」は、その値が Queue-Times 側で最後に更新された時刻です。30分以上前のときだけ出します。</li>
+    <li id="photoCredits"></li>
   </ul>
 </div></footer>
 
@@ -224,6 +232,39 @@ const PARKS = [
   {key:'tds', folder:'tokyo-disneysea', name:'東京ディズニーシー', city:'東京', tz:'Asia/Tokyo', lat:35.6271, lon:139.8891},
 ];
 const REFRESH_MS = 5 * 60e3;
+
+// 背景写真。どれも Wikimedia Commons の自由ライセンスの写真を縮小して img/ に置いている。
+// 下から夜・夕方・昼の順に重ねる。pos は画面の形に合わせて切り取るときに残す位置。
+// wide はパノラマで、縮小版を作っていない
+const COMMONS = 'https://commons.wikimedia.org/wiki/File:';
+const LICENSES = {
+  'CC BY 2.0': 'https://creativecommons.org/licenses/by/2.0/',
+  'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/',
+  'CC BY-SA 2.0': 'https://creativecommons.org/licenses/by-sa/2.0/',
+  'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/',
+};
+const PHOTO_LABEL = {day: '昼', dusk: '夕方', night: '夜'};
+const PHOTOS = {
+  'paris-park': [
+    {t:'night', pos:'55% 45%', by:'Chabe01', lic:'CC BY-SA 4.0', file:'Parc_Disneyland_-_Chessy_(FR77)_-_2025-10-13_-_39.jpg'},
+    {t:'dusk', pos:'62% 45%', by:'Chabe01', lic:'CC BY-SA 4.0', file:'Parc_Disneyland_-_Chessy_(FR77)_-_2025-10-13_-_3.jpg'},
+    {t:'day', pos:'49% 50%', wide:true, by:'CetusCetus (H.G. Alexander)', lic:'CC BY-SA 2.0', file:'Disneyland_Paris_Fantasyland_Panorama.jpg'},
+  ],
+  'paris-adventure': [
+    {t:'night', pos:'45% 50%', by:'Gonzabar77', lic:'CC BY-SA 4.0', file:'Toon_Studio_Ratatouille_area.jpg'},
+    {t:'day', pos:'55% 45%', by:'Florent Pécassou', lic:'CC BY-SA 4.0', file:'Crush’s_Coaster,_Worlds_of_Pixar,_Disney_Adventure_World,_Disneyland_Paris.jpg'},
+  ],
+  'tdl': [
+    {t:'night', pos:'50% 30%', by:'Dick Thomas Johnson', lic:'CC BY 2.0', file:'Tokyo_Disneyland_Cinderella_Castle_(53440904042).jpg'},
+    {t:'dusk', pos:'47% 55%', by:'Dick Thomas Johnson', lic:'CC BY 2.0', file:'Tokyo_Disneyland_Fantasyland_(53441974288).jpg'},
+    {t:'day', pos:'45% 12%', by:'Dick Thomas Johnson', lic:'CC BY 2.0', file:'Tokyo_Disneyland_Cinderella_Castle_(53441923868).jpg'},
+  ],
+  'tds': [
+    {t:'night', pos:'40% 25%', by:'Fumihiko Ueno', lic:'CC BY 3.0', file:'Maihama,_Urayasu,_Chiba_Prefecture_279-0031,_Japan_-_panoramio_(10).jpg'},
+    {t:'dusk', pos:'50% 50%', by:'Louiemantia', lic:'CC BY-SA 4.0', file:'Mt_Prometheus_at_Tokyo_DisneySea.jpg'},
+    {t:'day', pos:'65% 45%', by:'othree', lic:'CC BY 2.0', file:'Tokyo_Disney_Sea_(52853629683).jpg'},
+  ],
+};
 
 // ── 小道具 ───────────────────────────────────────────
 const $ = s => document.querySelector(s);
@@ -332,6 +373,33 @@ function paintSky(ms) {
   const s = $('#sun');
   s.setAttribute('cx', (600 + H / Math.PI * 760).toFixed(0));
   s.setAttribute('cy', (262 - alt * 7.5).toFixed(0));
+  paintPhotos(alt);
+}
+
+// ── 背景写真 ─────────────────────────────────────────
+const photoUrl = p => COMMONS + encodeURI(p.file);
+const photoCredit = p => `<a href="${esc(photoUrl(p))}">写真: ${esc(p.by)}</a> / <a href="${LICENSES[p.lic]}">${esc(p.lic)}</a>`;
+let shownPhoto = null;
+function renderPhotos() {
+  const list = PHOTOS[park.key] || [];
+  $('#photos').innerHTML = list.map(p => {
+    const f = `img/${park.key}-${p.t}`;
+    const src = p.wide ? `src="${f}.jpg"` : `srcset="${f}-960.jpg 960w, ${f}.jpg 1920w" sizes="100vw" src="${f}.jpg"`;
+    return `<img alt="" decoding="async" data-t="${p.t}" style="object-position:${p.pos}" ${src}>`;
+  }).join('');
+  $('#photoCredits').innerHTML = list.length ? '背景写真（Wikimedia Commons。縮小・切り抜きして使用）: ' +
+    list.slice().reverse().map(p => `${PHOTO_LABEL[p.t]} ${photoCredit(p)}`).join('、') : '';
+  shownPhoto = null;
+}
+// 昼の写真は太陽が2〜10度の間で現れ、夕方の写真は −4〜−10度の間で夜に入れ替わる
+function paintPhotos(alt) {
+  const day = clamp((alt - 2) / 8, 0, 1), night = clamp((-4 - alt) / 6, 0, 1);
+  const list = PHOTOS[park.key] || [];
+  const op = {night: 1, dusk: 1 - night, day};
+  for (const img of $('#photos').children) img.style.opacity = op[img.dataset.t];
+  const top = day >= .5 ? 'day' : night < .5 && list.some(p => p.t === 'dusk') ? 'dusk' : 'night';
+  const p = list.find(x => x.t === top) || list.at(-1);
+  if (p !== shownPhoto) { shownPhoto = p; $('#credit').innerHTML = p ? photoCredit(p) : ''; }
 }
 { // 星と電飾は一度だけ置く
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -508,7 +576,7 @@ function selectPark(key) {
   park = p; store.park = p.key; save();
   date = ymd(p.tz); follow = true; data = null; live = true;
   const di = $('#date'); di.max = date; di.value = date;
-  renderTabs(); renderHero(); renderDay(); $('#board').innerHTML = ''; nodes.clear();
+  renderTabs(); renderPhotos(); renderHero(); renderDay(); $('#board').innerHTML = ''; nodes.clear();
   load();
 }
 

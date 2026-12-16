@@ -13,6 +13,7 @@
 | `.github/workflows/collect.yml` | `collect.py` を実行し、`data/` の変更をコミットする GitHub Actions。外部の cron-job.org から5分おきに起動する（下の「5分おきの起動」を参照） |
 | `data/<パーク>/<現地の日付>.csv` | 記録したデータ |
 | `index.html` | 記録をパークの画面のように見るボード（下を参照） |
+| `img/` | ボードの背景写真（Wikimedia Commons の自由ライセンスの写真を縮小したもの） |
 
 手元で1回分を取るときは `python3 collect.py` を実行します。
 
@@ -20,7 +21,7 @@
 
 GitHub Actions の `schedule` は、このリポジトリでは一度も動きませんでした（2026-12-15、リポジトリを作ってから5時間待って0回）。そこで、外部の無料サービス [cron-job.org](https://cron-job.org/) から5分おきに `collect.yml` の手動実行（`workflow_dispatch`）を呼んでいます。`collect.yml` に `schedule` を戻すと外部からの起動と重なり、取得間隔が5分より短くなるので戻さないでください。
 
-設定するのは次の2つです。cron-job.org の画面の項目名は、この手順を書いた時点では実際の画面で確かめていません。
+設定するのは次の2つです。cron-job.org の項目名は、2026-12-16 時点の画面に合わせています。
 
 1. GitHub でトークンを作る。Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token
    - Repository access は Only select repositories にして、`park-queue-log` だけを選ぶ
@@ -39,24 +40,49 @@ GitHub Actions の `schedule` は、このリポジトリでは一度も動き�
      | `Content-Type` | `application/json` |
      | `User-Agent` | `park-queue-log` |
 
-動いているかどうかは2か所で確かめます。cron-job.org の実行履歴で応答が `204` になっていること、GitHub の Actions タブに `workflow_dispatch` の collect が5分おきに増えていることです。
+保存する前に cron-job.org の TEST RUN を押し、応答が `204 No Content` なら設定は合っています。保存後は、GitHub の Actions タブに `workflow_dispatch` の collect が5分おきに増えていることを確かめます。
+
+期限があるものが2つあります。
+
+- トークンの期限（今のトークンは 2027-03-16 まで）。切れる前に作り直して `Authorization` を差し替える
+- `X-GitHub-Api-Version: 2022-11-28` は GitHub が非推奨にしていて、2028-03-10 に使えなくなる。それまでに新しい版の日付へ変える
 
 このトークンでできるのは、このリポジトリの Actions の操作（実行、取り消し、実行記録の削除など）だけです。コードやデータは直接には書き換えられません。漏れたときや期限が切れたときは、GitHub でトークンを消して作り直し、cron-job.org の `Authorization` を差し替えます。
 
 ## 待ち時間ボード（index.html）
 
-たまった記録を、パーク現地の時刻と空の色といっしょに見るページです。
+たまった記録を、パーク現地の時刻と景色といっしょに見るページです。上の写真は、パーク現地の太陽の高さに合わせて昼・夕方・夜が切り替わります。記録を再生しているときは、その記録の時刻の景色になります。
 GitHub 上の `data/` から CSV を読み込み、開いている間は5分ごとに読み直します。
 その日の記録はタイムラインで再生でき、アトラクションごとに一日の推移も出ます。
 
 公開先: https://benjamin-taro.github.io/park-queue-log/
-（`.github/workflows/pages.yml` が、`index.html` を変えたときだけ公開し直します）
+（`.github/workflows/pages.yml` が、`index.html` か `img/` を変えたときだけ公開し直します）
 
 手元で見るときは、リポジトリの直下で次を実行して http://localhost:8000/ を開きます。
 
 ```bash
 python3 -m http.server 8000
 ```
+
+### 背景写真の出典
+
+どれも [Wikimedia Commons](https://commons.wikimedia.org/) の写真で、縮小して使っています。画面では形に合わせて切り取って表示します。ライセンスの条件として、撮影者とライセンスをボードの右上と下の注記にも出しています。
+
+| パーク | 時間帯 | 写真 | 撮影者 | ライセンス |
+|---|---|---|---|---|
+| ディズニーランド・パーク | 昼 | [Disneyland Paris Fantasyland Panorama](https://commons.wikimedia.org/wiki/File:Disneyland_Paris_Fantasyland_Panorama.jpg) | CetusCetus (H.G. Alexander) | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |
+| ディズニーランド・パーク | 夕方 | [Parc Disneyland - Chessy (FR77) - 2025-10-13 - 3](https://commons.wikimedia.org/wiki/File:Parc_Disneyland_-_Chessy_(FR77)_-_2025-10-13_-_3.jpg) | Chabe01 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| ディズニーランド・パーク | 夜 | [Parc Disneyland - Chessy (FR77) - 2025-10-13 - 39](https://commons.wikimedia.org/wiki/File:Parc_Disneyland_-_Chessy_(FR77)_-_2025-10-13_-_39.jpg) | Chabe01 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| ディズニー・アドベンチャー・ワールド | 昼 | [Crush’s Coaster, Worlds of Pixar, Disney Adventure World, Disneyland Paris](https://commons.wikimedia.org/wiki/File:Crush%E2%80%99s_Coaster,_Worlds_of_Pixar,_Disney_Adventure_World,_Disneyland_Paris.jpg) | Florent Pécassou | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| ディズニー・アドベンチャー・ワールド | 夕方・夜 | [Toon Studio Ratatouille area](https://commons.wikimedia.org/wiki/File:Toon_Studio_Ratatouille_area.jpg) | Gonzabar77 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| 東京ディズニーランド | 昼 | [Tokyo Disneyland Cinderella Castle (53441923868)](https://commons.wikimedia.org/wiki/File:Tokyo_Disneyland_Cinderella_Castle_(53441923868).jpg) | Dick Thomas Johnson | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| 東京ディズニーランド | 夕方 | [Tokyo Disneyland Fantasyland (53441974288)](https://commons.wikimedia.org/wiki/File:Tokyo_Disneyland_Fantasyland_(53441974288).jpg) | Dick Thomas Johnson | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| 東京ディズニーランド | 夜 | [Tokyo Disneyland Cinderella Castle (53440904042)](https://commons.wikimedia.org/wiki/File:Tokyo_Disneyland_Cinderella_Castle_(53440904042).jpg) | Dick Thomas Johnson | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| 東京ディズニーシー | 昼 | [Tokyo Disney Sea (52853629683)](https://commons.wikimedia.org/wiki/File:Tokyo_Disney_Sea_(52853629683).jpg) | othree | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| 東京ディズニーシー | 夕方 | [Mt Prometheus at Tokyo DisneySea](https://commons.wikimedia.org/wiki/File:Mt_Prometheus_at_Tokyo_DisneySea.jpg) | Louiemantia | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| 東京ディズニーシー | 夜 | [Maihama, Urayasu, Chiba Prefecture 279-0031, Japan - panoramio (10)](https://commons.wikimedia.org/wiki/File:Maihama,_Urayasu,_Chiba_Prefecture_279-0031,_Japan_-_panoramio_(10).jpg) | Fumihiko Ueno | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+
+パリの写真は少なめです。フランスでは建物を写した写真の扱いが厳しく、Commons ではパリの城を大きく写した写真の多くが削除されています。ここで使っている写真も、あとで Commons から消える可能性があります。消えたら差し替えを検討してください。
 
 ## 対象パーク
 
