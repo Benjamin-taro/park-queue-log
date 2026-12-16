@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>パーク待ち時間ボード</title>
-<meta name="claude:search" content="テーマパークの表示待ち時間を、パーク現地の時刻と空の色といっしょに見るボード。パークを切り替え、その日の記録をタイムラインで再生できる。アトラクションごとに待ち時間の数字と一日の推移の小さなグラフが並ぶ、公式アプリの待ち時間一覧に似た画面。">
+<meta name="claude:search" content="テーマパークの表示待ち時間を、パーク現地の時刻と空の色といっしょに見るボード。パークを切り替え、その日の記録をタイムラインで再生できる。アトラクションごとに待ち時間の数字と一日の推移の小さなグラフが並ぶ、公式アプリの待ち時間一覧に似た画面。園内マップの上に待ち時間のピンを並べ、押すと詳しく出る表示もある。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
@@ -119,6 +119,55 @@ main{padding-block:16px 40px}
 .flash{animation:fl .6s}
 @keyframes fl{from{background:color-mix(in srgb,var(--acc) 22%,var(--card))}}
 
+/* 園内マップ */
+#sorts[hidden]{display:none}
+.seg{display:flex}
+.seg .btn{border-radius:0}
+.seg .btn:first-child{border-radius:12px 0 0 12px}
+.seg .btn:last-child{border-radius:0 12px 12px 0;margin-left:-1px}
+.map{position:relative;margin-top:14px;height:clamp(360px,62vh,760px);border-radius:18px;overflow:hidden;background:light-dark(#d7e9cf,#101c17);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.map.drag{cursor:grabbing}
+#mapIn{position:absolute;left:0;top:0;transform-origin:0 0}
+#mapIn svg{display:block;width:100%;height:100%}
+.m-land{fill:light-dark(#efe6cf,#262620)}
+.m-edge{fill:none;stroke:light-dark(#b8a57e,#5d5440);stroke-width:3}
+.m-grass{fill:light-dark(#c2e19f,#2c4529)}
+.m-wood{fill:light-dark(#97c97c,#223d21)}
+.m-sand{fill:light-dark(#f2e1ad,#4a4230)}
+.m-rock{fill:light-dark(#d3b28c,#594a3a)}
+.m-water{fill:light-dark(#95d4f1,#1c4560);stroke:light-dark(#72bee3,#2a6185);stroke-width:1.5}
+.m-stream{fill:none;stroke:light-dark(#95d4f1,#1c4560);stroke-width:6;stroke-linecap:round}
+.m-plaza{fill:light-dark(#fcf6e8,#3a3933)}
+.m-path{fill:none;stroke:light-dark(#fcf6e8,#3a3933);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.m-rail{fill:none;stroke:light-dark(#8a6d4b,#a88b66);stroke-width:2.5;stroke-dasharray:6 4}
+.m-track{fill:none;stroke:light-dark(#d0605a,#e07a70);stroke-width:1.6}
+.m-bldg{fill:light-dark(#e1cdab,#4a4236);stroke:light-dark(#c4ab82,#5e5444);stroke-width:1}
+.m-ride{fill:light-dark(#f6c28f,#875a37);stroke:light-dark(#d89a5e,#a8713f);stroke-width:1.2}
+.lands,.pins{position:absolute;inset:0;pointer-events:none}
+.landlb{position:absolute;transform:translate(-50%,-50%) scale(var(--ik,1));font-size:13px;font-weight:800;letter-spacing:.02em;color:light-dark(#4b5263,#c5cbe0);background:light-dark(rgba(255,255,255,.72),rgba(12,18,32,.72));padding:1px 9px;border-radius:99px;white-space:nowrap}
+.pin{--pc:light-dark(#8a90a0,#59607a);position:absolute;pointer-events:auto;transform:translate(-50%,-100%) scale(var(--ik,1));transform-origin:50% 100%;display:flex;align-items:center;gap:5px;height:26px;min-width:32px;padding:0 7px;margin-top:-6px;border:2px solid light-dark(#fff,#0c1220);border-radius:9px;background:var(--pc);color:light-dark(#fff,#0c1220);font:800 15px/1 inherit;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.pin::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--pc)}
+.pin b{flex:1;text-align:center}
+.pin .nm{display:none;font-size:12px;font-weight:700}
+.map.near .pin .nm{display:inline}
+.pin.l1{--pc:var(--w1)}.pin.l2{--pc:var(--w2)}.pin.l3{--pc:var(--w3)}.pin.l4{--pc:var(--w4)}
+.pin.off{font-size:11px;height:22px;opacity:.85}
+.pin.sel{z-index:2;outline:3px solid var(--acc);outline-offset:1px}
+.pin[hidden]{display:none}
+.mapctl{position:absolute;top:12px;right:12px;z-index:3;display:grid;gap:6px}
+.mapctl .btn{width:44px;padding:0;font-size:20px;line-height:1}
+.mapctl .btn.all{font-size:12px}
+.osm{position:absolute;right:8px;bottom:6px;z-index:3;margin:0;font-size:11px;background:light-dark(rgba(255,255,255,.8),rgba(12,18,32,.8));padding:1px 6px;border-radius:6px}
+.sheet{position:absolute;left:12px;bottom:12px;z-index:4;width:min(380px,calc(100% - 24px));display:grid;gap:8px;cursor:auto}
+.sheet[hidden]{display:none}
+.sheet .ride{box-shadow:0 10px 28px -8px rgba(0,0,0,.5)}
+.sheet .x{justify-self:end;min-height:36px;padding:0 12px;font-size:14px}
+.maphint{margin:6px 0 0;font-size:13px;color:var(--mute)}
+.unplaced{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0;font-size:14px;color:var(--mute)}
+.unplaced:empty{display:none}
+.chip{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+@media(prefers-reduced-motion:reduce){#mapIn{transition:none}}
+
 footer{background:var(--top);color:#cfd5e6;padding-block:24px 32px;font-size:14px}
 footer ul{margin:0;padding-left:1.2em;max-width:70ch}
 footer li{margin:4px 0}
@@ -203,11 +252,31 @@ footer li{margin:4px 0}
 
 <main class="band"><div class="wrap">
   <div class="opts">
-    <button class="btn" id="byLand" type="button" aria-pressed="true">エリア別</button>
-    <button class="btn" id="byWait" type="button" aria-pressed="false">待ち時間順</button>
+    <div class="seg" role="group" aria-label="表示の切り替え">
+      <button class="btn" id="vMap" type="button" aria-pressed="true">マップ</button>
+      <button class="btn" id="vList" type="button" aria-pressed="false">リスト</button>
+    </div>
+    <span class="opts" id="sorts">
+      <button class="btn" id="byLand" type="button" aria-pressed="true">エリア別</button>
+      <button class="btn" id="byWait" type="button" aria-pressed="false">待ち時間順</button>
+    </span>
     <label class="chk"><input type="checkbox" id="hideClosed">休止を隠す</label>
     <input type="date" id="date" aria-label="日付（パーク現地）">
   </div>
+  <section id="mapView" aria-label="園内マップ">
+    <div class="map" id="map">
+      <div id="mapIn"></div>
+      <div class="mapctl">
+        <button class="btn" id="zoomIn" type="button" aria-label="拡大">＋</button>
+        <button class="btn" id="zoomOut" type="button" aria-label="縮小">－</button>
+        <button class="btn all" id="zoomAll" type="button">全体</button>
+      </div>
+      <div class="sheet" id="sheet" hidden></div>
+      <p class="osm"><a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap</a></p>
+    </div>
+    <p class="maphint">ピンを押すとくわしく出ます。ドラッグで移動、＋－ か2本指（パソコンは Ctrl／⌘＋スクロール）で拡大できます。</p>
+    <p class="unplaced" id="unplaced"></p>
+  </section>
   <div id="board"></div>
 </div></main>
 
@@ -217,6 +286,7 @@ footer li{margin:4px 0}
     <li>休止中のアトラクションは記録上 0分 なので「休止」と出しています。シングルライダーは別の列として並べ、平均といちばん長い待ちの計算からは外しています。</li>
     <li>「値の更新」は、その値が Queue-Times 側で最後に更新された時刻です。30分以上前のときだけ出します。</li>
     <li id="photoCredits"></li>
+    <li>園内マップは <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap contributors</a> の地図データ（ODbL）から描いています。ピンの位置はおおよそです。</li>
   </ul>
 </div></footer>
 
@@ -283,7 +353,9 @@ const save = () => { try { localStorage.setItem('pql', JSON.stringify(store)); }
 // ── 状態 ─────────────────────────────────────────────
 let park, date, follow = true, data = null, idx = 0, live = true, loading = false, loadedAt = 0, timer = null;
 let sort = store.sort || 'land', hideClosed = !!store.hideClosed;
-const nodes = new Map();
+let view = store.view === 'list' ? 'list' : 'map', selected = null;   // selected: 開いているピンの ride_id（空白区切り）
+const nodes = new Map(), sheetNodes = [], pins = new Map();
+const cam = {k: 1, x: 0, y: 0, w: 0, h: 0, fitted: false};           // 地図の拡大率と位置
 
 // ── CSV ──────────────────────────────────────────────
 function parseCSV(t) {
@@ -325,7 +397,7 @@ function build(rows) {
   }
   const t0 = snaps[0].ms, span = Math.max(snaps.at(-1).ms - t0, 1);
   const xs = snaps.map(s => snaps.length > 1 ? (s.ms - t0) / span * 100 : 50);
-  return {snaps, rides: [...rides.values()], xs, maxW, maxAvg, total};
+  return {snaps, rides: [...rides.values()], byId: rides, xs, maxW, maxAvg, total};
 }
 
 function linePath(vals, xs, max, h, pad = 2) {
@@ -458,11 +530,13 @@ function renderDay() {
   const sl = $('#slider'); sl.max = snaps.length - 1;
 }
 
-function rideCard(r) {
+const cardNode = el => ({id: el.dataset.id, el, num: el.querySelector('.num'), diff: el.querySelector('.diff'), mark: el.querySelector('.mark'), upd: el.querySelector('.upd'), last: undefined});
+
+function rideCard(r, withLand = sort === 'wait') {
   const vals = data.snaps.map(s => { const x = s.v.get(r.id); return x && x.open ? x.wait : null; });
   const name = r.sr ? r.name.replace(/\s*single rider\s*$/i, '') : r.name;
   return `<article class="ride" data-id="${esc(r.id)}">
-    <div><h4>${esc(name)}</h4>${r.sr ? '<span class="tag">シングルライダー</span>' : ''}${sort === 'wait' ? `<span class="area">${esc(r.land)}</span>` : ''}</div>
+    <div><h4>${esc(name)}</h4>${r.sr ? '<span class="tag">シングルライダー</span>' : ''}${withLand ? `<span class="area">${esc(r.land)}</span>` : ''}</div>
     <div class="val"><b class="num"></b><span class="unit">分</span><span class="diff"></span></div>
     <div class="spark"><svg viewBox="0 0 100 34" preserveAspectRatio="none"><path d="${linePath(vals, data.xs, data.maxW, 34)}"/></svg><i class="mark"></i></div>
     <p class="upd"></p>
@@ -478,9 +552,27 @@ function renderBoard() {
     for (const r of data.rides) { if (!m.has(r.land)) m.set(r.land, []); m.get(r.land).push(r); }
     groups = [...m].map(([land, rs]) => [land, rs.sort((a, b) => a.name.localeCompare(b.name))]);
   } else groups = [['', data.rides]];
-  board.innerHTML = groups.map(([land, rs]) => `<section class="land">${land ? `<h3>${esc(land)}</h3>` : '<h3>待ち時間の長い順</h3>'}<div class="grid">${rs.map(rideCard).join('')}</div></section>`).join('');
-  for (const el of board.querySelectorAll('.ride')) nodes.set(el.dataset.id, {el, num: el.querySelector('.num'), diff: el.querySelector('.diff'), mark: el.querySelector('.mark'), upd: el.querySelector('.upd'), last: undefined});
+  board.innerHTML = groups.map(([land, rs]) => `<section class="land">${land ? `<h3>${esc(land)}</h3>` : '<h3>待ち時間の長い順</h3>'}<div class="grid">${rs.map(r => rideCard(r)).join('')}</div></section>`).join('');
+  for (const el of board.querySelectorAll('.ride')) nodes.set(el.dataset.id, cardNode(el));
+  renderPins(); renderSheet();
   renderValues(false);
+}
+
+function paintCard(n, s, prev, animate) {
+  const x = s.v.get(n.id), p = prev?.v.get(n.id), open = !!x?.open;
+  const text = open ? String(x.wait) : x ? '休止' : '記録なし';
+  if (animate && !reduceMotion && n.last !== undefined && n.last !== text) { n.el.classList.remove('flash'); void n.el.offsetWidth; n.el.classList.add('flash'); }
+  n.last = text;
+  n.num.textContent = text;
+  n.num.className = 'num ' + level(open ? x.wait : -1);
+  n.el.classList.toggle('closed', !open);
+  const d = open && p?.open ? x.wait - p.wait : 0;
+  n.diff.textContent = d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : '';
+  n.diff.className = 'diff ' + (d > 0 ? 'up' : d < 0 ? 'down' : '');
+  n.mark.style.left = data.xs[idx] + '%';
+  const upd = x ? Date.parse(x.upd) : NaN;
+  n.upd.textContent = open && s.ms - upd > 30 * 6e4 ? `値の更新 ${hm(park.tz, upd)}` : '';
+  return open ? x.wait : -1;
 }
 
 function renderValues(animate = false) {
@@ -488,21 +580,17 @@ function renderValues(animate = false) {
   const s = data.snaps[idx], prev = data.snaps[idx - 1], x0 = data.xs[idx] + '%';
   const score = new Map();
   for (const [id, n] of nodes) {
-    const x = s.v.get(id), p = prev?.v.get(id), open = !!x?.open;
-    const text = open ? String(x.wait) : x ? '休止' : '記録なし';
-    if (animate && !reduceMotion && n.last !== undefined && n.last !== text) { n.el.classList.remove('flash'); void n.el.offsetWidth; n.el.classList.add('flash'); }
-    n.last = text;
-    n.num.textContent = text;
-    n.num.className = 'num ' + level(open ? x.wait : -1);
-    n.el.classList.toggle('closed', !open);
-    n.el.hidden = hideClosed && !open;
-    const d = open && p?.open ? x.wait - p.wait : 0;
-    n.diff.textContent = d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : '';
-    n.diff.className = 'diff ' + (d > 0 ? 'up' : d < 0 ? 'down' : '');
-    n.mark.style.left = x0;
-    const upd = x ? Date.parse(x.upd) : NaN;
-    n.upd.textContent = open && s.ms - upd > 30 * 6e4 ? `値の更新 ${hm(park.tz, upd)}` : '';
-    score.set(id, open ? x.wait : -1);
+    const w = paintCard(n, s, prev, animate);
+    n.el.hidden = hideClosed && w < 0;
+    score.set(id, w);
+  }
+  for (const n of sheetNodes) paintCard(n, s, prev, false);
+  for (const [id, pin] of pins) {
+    const x = s.v.get(id), open = !!x?.open, r = data.byId.get(id);
+    pin.querySelector('b').textContent = open ? x.wait : '休止';
+    pin.className = `pin ${open ? level(x.wait) : 'off'}${pin.dataset.ids === selected ? ' sel' : ''}`;
+    pin.hidden = hideClosed && !open && pin.dataset.ids !== selected;
+    pin.setAttribute('aria-label', `${r.name} ${open ? x.wait + '分' : x ? '休止' : '記録なし'}`);
   }
   if (sort === 'wait') for (const g of document.querySelectorAll('#board .grid')) {
     [...g.children].sort((a, b) => score.get(b.dataset.id) - score.get(a.dataset.id)).forEach(e => g.appendChild(e));
@@ -516,11 +604,102 @@ function renderValues(animate = false) {
 
 function showMessage(text) {
   $('#board').innerHTML = `<p class="msg">${esc(text)}</p>`;
-  nodes.clear();
+  nodes.clear(); renderPins(); renderSheet();
   $('#state').textContent = text;
   $('#when').textContent = '--:--';
   $('#goLive').hidden = follow;
   $('#goLive').textContent = '今日を見る';
+}
+
+// ── 園内マップ ───────────────────────────────────────
+// map/<パーク>.svg は tools/make_maps.py が OpenStreetMap から作った絵。
+// 中の <circle data-rides="ride_id …"> がピンの位置で、地図の上に HTML のボタンとして重ねる
+const mapEl = $('#map'), mapIn = $('#mapIn');
+
+async function loadMap() {
+  const key = park.key;
+  mapIn.innerHTML = ''; cam.fitted = false; selected = null; renderPins(); renderSheet();
+  try {
+    const res = await fetch(`map/${key}.svg`);
+    if (!res.ok) throw new Error(res.status);
+    const svg = await res.text();
+    if (key !== park.key) return;
+    mapIn.innerHTML = svg + '<div class="lands"></div><div class="pins"></div>';
+  } catch { if (key === park.key) mapIn.innerHTML = '<p class="msg">地図を読み込めませんでした</p>'; return; }
+  renderPins(); fitMap(); renderValues(false);
+}
+
+function renderPins() {
+  const svg = mapIn.querySelector('svg'), box = mapIn.querySelector('.pins');
+  pins.clear();
+  if (!svg || !box) { $('#unplaced').innerHTML = ''; return; }
+  const vb = svg.viewBox.baseVal, lands = new Map(), placed = new Set();
+  let html = '';
+  for (const a of svg.querySelectorAll('[data-rides]')) {
+    const ids = a.dataset.rides.split(' ').filter(id => data?.byId.has(id));
+    if (!ids.length) continue;
+    ids.forEach(id => placed.add(id));
+    const x = a.cx.baseVal.value / vb.width * 100, y = a.cy.baseVal.value / vb.height * 100, r = data.byId.get(ids[0]);
+    html += `<button class="pin" type="button" data-ids="${ids.join(' ')}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%"><b></b><span class="nm">${esc(r.name)}</span></button>`;
+    const l = lands.get(r.land) || {x: 0, y: 0, n: 0}; l.x += x; l.y += y; l.n++; lands.set(r.land, l);
+  }
+  box.innerHTML = html;
+  for (const b of box.children) pins.set(b.dataset.ids.split(' ')[0], b);
+  // エリア名は、そのエリアのピンの真ん中あたりに置く
+  mapIn.querySelector('.lands').innerHTML = [...lands].map(([land, l]) => `<span class="landlb" style="left:${(l.x / l.n).toFixed(2)}%;top:${(l.y / l.n).toFixed(2)}%">${esc(land)}</span>`).join('');
+  const rest = (data?.rides || []).filter(r => !placed.has(r.id));
+  $('#unplaced').innerHTML = rest.length ? '地図に位置がないもの：' + rest.map(r => `<button class="chip" type="button" data-ids="${esc(r.id)}">${esc(r.name)}</button>`).join('') : '';
+}
+
+function renderSheet() {
+  const sh = $('#sheet');
+  sheetNodes.length = 0;
+  const rs = selected && data ? selected.split(' ').map(id => data.byId.get(id)).filter(Boolean) : [];
+  sh.hidden = !rs.length;
+  sh.innerHTML = rs.length ? '<button class="btn x" type="button">閉じる ×</button>' + rs.map(r => rideCard(r, true)).join('') : '';
+  for (const el of sh.querySelectorAll('.ride')) sheetNodes.push(cardNode(el));
+}
+
+function select(ids) {
+  selected = ids === selected ? null : ids;
+  renderSheet(); renderValues(false);
+}
+
+// 拡大率 k は「地図全体が枠に収まる大きさ」を 1 とする
+function fitMap(reset = !cam.fitted) {
+  const svg = mapIn.querySelector('svg'), W = mapEl.clientWidth, H = mapEl.clientHeight;
+  if (!svg || !W) return;
+  const vb = svg.viewBox.baseVal, s = Math.min(W / vb.width, H / vb.height);
+  cam.w = vb.width * s; cam.h = vb.height * s;
+  mapIn.style.width = cam.w + 'px'; mapIn.style.height = cam.h + 'px';
+  if (reset) {
+    // 狭い画面ではピンが重ならない程度まで寄せ、ピンの真ん中を見せる
+    cam.k = clamp(0.5 / s, 1, 5); cam.fitted = true;
+    const ps = [...pins.values()], cx = ps.length ? ps.reduce((a, p) => a + parseFloat(p.style.left), 0) / ps.length : 50, cy = ps.length ? ps.reduce((a, p) => a + parseFloat(p.style.top), 0) / ps.length : 50;
+    cam.x = W / 2 - cam.w * cam.k * cx / 100; cam.y = H / 2 - cam.h * cam.k * cy / 100;
+  }
+  applyCam();
+}
+function applyCam() {
+  const W = mapEl.clientWidth, H = mapEl.clientHeight, mw = cam.w * cam.k, mh = cam.h * cam.k;
+  cam.x = mw <= W ? (W - mw) / 2 : clamp(cam.x, W - mw, 0);
+  cam.y = mh <= H ? (H - mh) / 2 : clamp(cam.y, H - mh, 0);
+  mapIn.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`;
+  mapIn.style.setProperty('--ik', 1 / cam.k);
+  const svg = mapIn.querySelector('svg');
+  if (svg) mapEl.classList.toggle('near', mw / svg.viewBox.baseVal.width > 0.9);  // 寄ったらピンに名前も出す
+}
+function zoomAt(px, py, f) {
+  const k = clamp(cam.k * f, 1, 8); f = k / cam.k;
+  cam.x = px - (px - cam.x) * f; cam.y = py - (py - cam.y) * f; cam.k = k;
+  applyCam();
+}
+
+function setView(v) {
+  view = v; store.view = v; save();
+  $('#vMap').setAttribute('aria-pressed', v === 'map'); $('#vList').setAttribute('aria-pressed', v === 'list');
+  $('#mapView').hidden = v !== 'map'; $('#board').hidden = $('#sorts').hidden = v === 'map';
+  if (v === 'map') fitMap();
 }
 
 // ── 動き ─────────────────────────────────────────────
@@ -577,7 +756,7 @@ function selectPark(key) {
   date = ymd(p.tz); follow = true; data = null; live = true;
   const di = $('#date'); di.max = date; di.value = date;
   renderTabs(); renderPhotos(); renderHero(); renderDay(); $('#board').innerHTML = ''; nodes.clear();
-  load();
+  loadMap(); load();
 }
 
 function defaultPark() {
@@ -620,6 +799,57 @@ document.addEventListener('keydown', e => {
 });
 addEventListener('hashchange', () => selectPark(location.hash.slice(1)));
 
+$('#vMap').addEventListener('click', () => setView('map'));
+$('#vList').addEventListener('click', () => setView('list'));
+const zoomCenter = f => zoomAt(mapEl.clientWidth / 2, mapEl.clientHeight / 2, f);
+$('#zoomIn').addEventListener('click', () => zoomCenter(1.6));
+$('#zoomOut').addEventListener('click', () => zoomCenter(1 / 1.6));
+$('#zoomAll').addEventListener('click', () => { cam.k = 1; applyCam(); });
+$('#sheet').addEventListener('click', e => { if (e.target.closest('.x')) select(null); });
+$('#unplaced').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) select(c.dataset.ids); });
+// ピンはキーボードでも開けるようにする（マウスと指は下の pointerup で扱う）
+mapIn.addEventListener('click', e => { const p = e.target.closest('.pin'); if (p && e.detail === 0) select(p.dataset.ids); });
+// 地図はドラッグで動かし、2本指で拡大する。少ししか動いていなければ「押した」とみなす
+const touch = new Map(); let moved = 0, downPin = null;
+mapEl.addEventListener('pointerdown', e => {
+  if (e.target.closest('.mapctl, .sheet, .osm')) return;
+  if (!touch.size) { moved = 0; downPin = e.target.closest('.pin'); }
+  mapEl.setPointerCapture(e.pointerId);
+  touch.set(e.pointerId, [e.clientX, e.clientY]);
+  mapEl.classList.add('drag');
+});
+mapEl.addEventListener('pointermove', e => {
+  if (!touch.has(e.pointerId)) return;
+  const before = [...touch.values()];
+  touch.set(e.pointerId, [e.clientX, e.clientY]);
+  const after = [...touch.values()], box = mapEl.getBoundingClientRect();
+  if (after.length === 1) {
+    const dx = after[0][0] - before[0][0], dy = after[0][1] - before[0][1];
+    moved += Math.abs(dx) + Math.abs(dy); cam.x += dx; cam.y += dy; applyCam();
+  } else if (after.length === 2) {
+    const mid = t => [(t[0][0] + t[1][0]) / 2 - box.left, (t[0][1] + t[1][1]) / 2 - box.top];
+    const gap = t => Math.hypot(t[0][0] - t[1][0], t[0][1] - t[1][1]) || 1;
+    const [m0, m1] = [mid(before), mid(after)];
+    moved += 99; cam.x += m1[0] - m0[0]; cam.y += m1[1] - m0[1];
+    zoomAt(m1[0], m1[1], gap(after) / gap(before));
+  }
+});
+const lift = e => {
+  if (!touch.delete(e.pointerId) || touch.size) return;
+  mapEl.classList.remove('drag');
+  if (e.type === 'pointerup' && moved < 8) select(downPin ? downPin.dataset.ids : null);
+};
+mapEl.addEventListener('pointerup', lift);
+mapEl.addEventListener('pointercancel', lift);
+mapEl.addEventListener('wheel', e => {
+  if (!e.ctrlKey && !e.metaKey) return;  // ふつうのスクロールはページを動かす
+  e.preventDefault();
+  const box = mapEl.getBoundingClientRect();
+  zoomAt(e.clientX - box.left, e.clientY - box.top, Math.exp(-e.deltaY / 200));
+}, {passive: false});
+addEventListener('resize', () => fitMap(false));
+addEventListener('keydown', e => { if (e.key === 'Escape' && selected) select(null); });
+
 setInterval(() => {
   tickTabs();
   if (live) renderHero();
@@ -628,6 +858,7 @@ setInterval(() => {
 }, 1000);
 
 setSort(sort);
+setView(view);
 selectPark(location.hash.slice(1) || store.park || defaultPark());
 }
 </script>

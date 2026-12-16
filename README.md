@@ -14,6 +14,8 @@
 | `data/<パーク>/<現地の日付>.csv` | 記録したデータ |
 | `index.html` | 記録をパークの画面のように見るボード（下を参照） |
 | `img/` | ボードの背景写真（Wikimedia Commons の自由ライセンスの写真を縮小したもの） |
+| `map/<パーク>.svg` | ボードの園内マップ。`tools/make_maps.py` が OpenStreetMap のデータから作る |
+| `tools/make_maps.py` | 園内マップを作り直すスクリプト（Python 標準ライブラリのみ。手元で必要なときだけ実行する） |
 
 手元で1回分を取るときは `python3 collect.py` を実行します。
 
@@ -54,15 +56,32 @@ GitHub Actions の `schedule` は、このリポジトリでは一度も動き�
 たまった記録を、パーク現地の時刻と景色といっしょに見るページです。上の写真は、パーク現地の太陽の高さに合わせて昼・夕方・夜が切り替わります。記録を再生しているときは、その記録の時刻の景色になります。
 GitHub 上の `data/` から CSV を読み込み、開いている間は5分ごとに読み直します。
 その日の記録はタイムラインで再生でき、アトラクションごとに一日の推移も出ます。
+アトラクションは、園内マップの上のピンか、エリア別・待ち時間順のリストで見ます。どちらで見たかはブラウザが覚えています。
 
 公開先: https://benjamin-taro.github.io/park-queue-log/
-（`.github/workflows/pages.yml` が、`index.html` か `img/` を変えたときだけ公開し直します）
+（`.github/workflows/pages.yml` が、`index.html`、`img/`、`map/` のどれかを変えたときだけ公開し直します）
 
 手元で見るときは、リポジトリの直下で次を実行して http://localhost:8000/ を開きます。
 
 ```bash
 python3 -m http.server 8000
 ```
+
+### 園内マップ
+
+地図は [OpenStreetMap](https://www.openstreetmap.org/) のデータ（© OpenStreetMap contributors、[ODbL](https://www.openstreetmap.org/copyright)）から描いています。公式のマップは使っていません。ボードでは地図の右下と下の注記に出典を出しています。
+
+ピンを押すと、そのアトラクションの待ち時間と一日の推移が出ます。シングルライダーは本体と同じピンにまとめています。地図に位置がないアトラクションは、地図の下にボタンで並びます。
+
+地図を作り直すときは、リポジトリの直下で次を実行します。OpenStreetMap の公開サーバー（Overpass API）から建物・水辺・通路・アトラクションを取り、`map/` の SVG を書き直します。取ったデータは `.cache/osm/` に残り（Git には入れない）、`--cached` を付けるとそれを使って作り直せます。
+
+```bash
+python3 tools/make_maps.py
+```
+
+- 新しいアトラクションが記録に出てきたら、実行したときに「位置がないもの」として名前が出ます。`tools/make_maps.py` の `pins` に、OpenStreetMap の要素の番号か緯度・経度を足します
+- 地図の向きは、入口が下に来るようにパークごとに回しています（`rotate`）。東京ディズニーシーだけは、横長の画面に収まるよう斜めにしています
+- 2026-12-16 時点で位置がわからないのは、パリの River Rogue Keelboats と Meet Spider Man の2つです
 
 ### 背景写真の出典
 
