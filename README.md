@@ -61,7 +61,7 @@ GitHub 上の `data/` から CSV を読み込み、開いている間は5分ご�
 アトラクションは、園内マップの上のピンか、エリア別・待ち時間順のリストで見ます。どちらで見たかはブラウザが覚えています。
 上のタブは都市ごとにまとめ、東の都市から順に並べています。初めて開いたときは、現地が8〜22時のパークを東から探して出します。
 
-2026-12-17 に足した上海・香港・フロリダ・カリフォルニアの8パークには、背景写真・園内マップ・アトラクションの写真がまだありません。背景は写真の代わりの絵になり、アトラクションはリストで出ます。マップができたら、`index.html` の `PARKS` でそのパークに `map:true` を付けます。
+2026-12-17 に足した上海・香港・フロリダ・カリフォルニアの8パークも、背景写真と園内マップがそろっています。アトラクションの写真はまだありません。園内マップのあるパークは、`index.html` の `PARKS` で `map:true` を付けています。
 
 公開先: https://benjamin-taro.github.io/park-queue-log/
 （`.github/workflows/pages.yml` が、`index.html`、`img/`、`map/`、`ride-photos.json` のどれかを変えたときだけ公開し直します）
@@ -78,15 +78,27 @@ python3 -m http.server 8000
 
 ピンを押すと、そのアトラクションの待ち時間と一日の推移が出ます。シングルライダーは本体と同じピンにまとめています。地図に位置がないアトラクションは、地図の下にボタンで並びます。
 
-地図を作り直すときは、リポジトリの直下で次を実行します。OpenStreetMap の公開サーバー（Overpass API）から建物・水辺・通路・アトラクションを取り、`map/` の SVG を書き直します。取ったデータは `.cache/osm/` に残り（Git には入れない）、`--cached` を付けるとそれを使って作り直せます。
+地図を作り直すときは、リポジトリの直下で次を実行します。OpenStreetMap の公開サーバー（Overpass API）から建物・水辺・通路・アトラクションを取り、`map/` の SVG を書き直します。公開サーバーは混んでいて断られることが多いので、断られたら別のサーバーに替えてやり直します。取ったデータは `.cache/osm/` に残り（Git には入れない）、`--cached` を付けるとそれを使って作り直せます。パーク名を書くと、そのパークだけ作ります。
 
 ```bash
 python3 tools/make_maps.py
+python3 tools/make_maps.py --cached mk epcot
 ```
 
 - 新しいアトラクションが記録に出てきたら、実行したときに「位置がないもの」として名前が出ます。`tools/make_maps.py` の `pins` に、OpenStreetMap の要素の番号か緯度・経度を足します
 - 地図の向きは、入口が下に来るようにパークごとに回しています（`rotate`）。東京ディズニーシーだけは、横長の画面に収まるよう斜めにしています
-- 2026-12-16 時点で位置がわからないのは、パリの River Rogue Keelboats と Meet Spider Man の2つです
+- ショー・グリーティング・鉄道の駅などで OpenStreetMap に専用の要素がないものは、上演する建物や乗り場、そのエリアの建物にピンを置いています
+- 位置がわからないものは推測では置かず、地図の下のボタンに回しています。2026-12-17 時点で次の19です
+
+| パーク | 地図に位置がないもの |
+|---|---|
+| ディズニーランド・パーク | River Rogue Keelboats、Meet Spider Man |
+| マジックキングダム | クリスマスパーティーだけのグリーティング2つ |
+| ディズニー・ハリウッド・スタジオ | Celebrity Spotlight のグリーティング2つ、Edna Mode Experience、Olaf Draws!、Once Upon a Studio Theater |
+| ディズニー・アニマルキングダム | Feathered Friends in Flight!、Jumping Junction、Meet Moana at Character Landing |
+| 上海ディズニーランド | Pixar Adventurous Journey |
+| 香港ディズニーランド | 鉄道の駅2つ、Barrel of Fun、Clopin's Festival of Foods、Garden of Wonders |
+| ディズニーランド（アナハイム） | Pixar Short Film Spotlight |
 
 ### アトラクションの写真
 
@@ -128,6 +140,26 @@ Commons で写真が削除されたり名前が変わったりすると、ボー
 | 東京ディズニーシー | 昼 | [Tokyo Disney Sea (52853629683)](https://commons.wikimedia.org/wiki/File:Tokyo_Disney_Sea_(52853629683).jpg) | othree | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
 | 東京ディズニーシー | 夕方 | [Mt Prometheus at Tokyo DisneySea](https://commons.wikimedia.org/wiki/File:Mt_Prometheus_at_Tokyo_DisneySea.jpg) | Louiemantia | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | 東京ディズニーシー | 夜 | [Maihama, Urayasu, Chiba Prefecture 279-0031, Japan - panoramio (10)](https://commons.wikimedia.org/wiki/File:Maihama,_Urayasu,_Chiba_Prefecture_279-0031,_Japan_-_panoramio_(10).jpg) | Fumihiko Ueno | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| 上海ディズニーランド | 昼 | [上海迪士尼乐园奇幻童话城堡正面](https://commons.wikimedia.org/wiki/File:%E4%B8%8A%E6%B5%B7%E8%BF%AA%E5%A3%AB%E5%B0%BC%E4%B9%90%E5%9B%AD%E5%A5%87%E5%B9%BB%E7%AB%A5%E8%AF%9D%E5%9F%8E%E5%A0%A1%E6%AD%A3%E9%9D%A2.jpg) | MasaneMiyaPA | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| 上海ディズニーランド | 夕方・夜 | [Ignite the Dream - A Nighttime Spectacular of Magic and Light (28995480544)](https://commons.wikimedia.org/wiki/File:Ignite_the_Dream_-_A_Nighttime_Spectacular_of_Magic_and_Light_(28995480544).jpg) | Jeremy Thompson | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| 香港ディズニーランド | 昼 | [Hong Kong Disneyland Castle in 2024-08](https://commons.wikimedia.org/wiki/File:Hong_Kong_Disneyland_Castle_in_2024-08.jpg) | NNNH | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| 香港ディズニーランド | 夕方 | [Hong Kong Disneyland Castle](https://commons.wikimedia.org/wiki/File:Hong_Kong_Disneyland_Castle.jpg) | Ashwin Kumar | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |
+| 香港ディズニーランド | 夜 | [Hong Kong Disneyland - 53433035653](https://commons.wikimedia.org/wiki/File:Hong_Kong_Disneyland_-_53433035653.jpg) | Jeremy Thompson | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| マジックキングダム | 昼 | [Walt Disney World Cinderella Castle in 2021](https://commons.wikimedia.org/wiki/File:Walt_Disney_World_Cinderella_Castle_in_2021.jpg) | Kaleeb18 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| マジックキングダム | 夕方 | [Mickey's Not So Scary (29173039223)](https://commons.wikimedia.org/wiki/File:Mickey's_Not_So_Scary_(29173039223).jpg) | Theme Park Tourist | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| マジックキングダム | 夜 | [Cinderella's Castle at night](https://commons.wikimedia.org/wiki/File:Cinderella's_Castle_at_night.jpg) | Pcaponebk | Public domain |
+| エプコット | 昼 | [Spaceship Earth, EPCOT](https://commons.wikimedia.org/wiki/File:Spaceship_Earth,_EPCOT.jpg) | Jedi94 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| エプコット | 夕方 | [Sunset At Epcot (48339230)](https://commons.wikimedia.org/wiki/File:Sunset_At_Epcot_(48339230).jpeg) | Niel F | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| エプコット | 夜 | [Spaceship Earth 2021 night lighting](https://commons.wikimedia.org/wiki/File:Spaceship_Earth_2021_night_lighting.jpg) | Jedi94 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| ディズニー・ハリウッド・スタジオ | 昼 | [The Twilight Zone Tower of Terror, 2024](https://commons.wikimedia.org/wiki/File:The_Twilight_Zone_Tower_of_Terror,_2024.jpg) | Jedi94 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| ディズニー・ハリウッド・スタジオ | 夕方・夜 | [Sunset Boulevard (32166203893)](https://commons.wikimedia.org/wiki/File:Sunset_Boulevard_(32166203893).jpg) | Tim Corradino | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| ディズニー・アニマルキングダム | 昼 | [Tree of Life at Animal Kingdom, Discovery Island, Disney's Animal Kingdom, June 2006 - ThrillZing](https://commons.wikimedia.org/wiki/File:Tree_of_Life_at_Animal_Kingdom,_Discovery_Island,_Disney's_Animal_Kingdom,_June_2006_-_ThrillZing.jpg) | ThrillZing | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| ディズニー・アニマルキングダム | 夕方・夜 | [Night at the Forbidden Mountain (35548330320)](https://commons.wikimedia.org/wiki/File:Night_at_the_Forbidden_Mountain_(35548330320).jpg) | Chad Sparkes | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| ディズニーランド（アナハイム） | 昼 | [Sleeping Beauty Castle 2019](https://commons.wikimedia.org/wiki/File:Sleeping_Beauty_Castle_2019.jpg) | CrispyCream27 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| ディズニーランド（アナハイム） | 夕方・夜 | [Sleeping Beauty Castle At Night (28139046101)](https://commons.wikimedia.org/wiki/File:Sleeping_Beauty_Castle_At_Night_(28139046101).jpg) | Sam Howzit | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| ディズニー・カリフォルニア・アドベンチャー | 昼 | [Incredicoaster](https://commons.wikimedia.org/wiki/File:Incredicoaster.jpg) | Mignon Pelletier | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |
+| ディズニー・カリフォルニア・アドベンチャー | 夕方 | [Pixarpiersunset2019](https://commons.wikimedia.org/wiki/File:Pixarpiersunset2019.jpg) | CrispyCream27 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| ディズニー・カリフォルニア・アドベンチャー | 夜 | [California Adventure Entrance Night 2015](https://commons.wikimedia.org/wiki/File:California_Adventure_Entrance_Night_2015.jpg) | HarshLight | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
 
 パリの写真は少なめです。フランスでは建物を写した写真の扱いが厳しく、Commons ではパリの城を大きく写した写真の多くが削除されています。ここで使っている写真も、あとで Commons から消える可能性があります。消えたら差し替えを検討してください。
 

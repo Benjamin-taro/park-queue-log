@@ -312,16 +312,16 @@ const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/data/`
 const PARKS = [
   {key:'tdl', folder:'tokyo-disneyland', name:'東京ディズニーランド', tab:'ディズニーランド', city:'東京', tz:'Asia/Tokyo', lat:35.6348, lon:139.8793, map:true},
   {key:'tds', folder:'tokyo-disneysea', name:'東京ディズニーシー', tab:'ディズニーシー', city:'東京', tz:'Asia/Tokyo', lat:35.6271, lon:139.8891, map:true},
-  {key:'shanghai', folder:'shanghai-disneyland', name:'上海ディズニーランド', tab:'ディズニーランド', city:'上海', tz:'Asia/Shanghai', lat:31.1440, lon:121.6570},
-  {key:'hongkong', folder:'hong-kong-disneyland', name:'香港ディズニーランド', tab:'ディズニーランド', city:'香港', tz:'Asia/Hong_Kong', lat:22.3130, lon:114.0413},
+  {key:'shanghai', folder:'shanghai-disneyland', name:'上海ディズニーランド', tab:'ディズニーランド', city:'上海', tz:'Asia/Shanghai', lat:31.1440, lon:121.6570, map:true},
+  {key:'hongkong', folder:'hong-kong-disneyland', name:'香港ディズニーランド', tab:'ディズニーランド', city:'香港', tz:'Asia/Hong_Kong', lat:22.3130, lon:114.0413, map:true},
   {key:'paris-park', folder:'paris-disneyland-park', name:'ディズニーランド・パーク', tab:'ディズニーランド・パーク', city:'パリ', tz:'Europe/Paris', lat:48.8722, lon:2.7758, map:true},
   {key:'paris-adventure', folder:'paris-adventure-world', name:'ディズニー・アドベンチャー・ワールド', tab:'アドベンチャー・ワールド', city:'パリ', tz:'Europe/Paris', lat:48.8673, lon:2.7790, map:true},
-  {key:'mk', folder:'orlando-magic-kingdom', name:'マジックキングダム', tab:'マジックキングダム', city:'オーランド', tz:'America/New_York', lat:28.4177, lon:-81.5812},
-  {key:'epcot', folder:'orlando-epcot', name:'エプコット', tab:'エプコット', city:'オーランド', tz:'America/New_York', lat:28.3747, lon:-81.5494},
-  {key:'hs', folder:'orlando-hollywood-studios', name:'ディズニー・ハリウッド・スタジオ', tab:'ハリウッド・スタジオ', city:'オーランド', tz:'America/New_York', lat:28.3575, lon:-81.5582},
-  {key:'ak', folder:'orlando-animal-kingdom', name:'ディズニー・アニマルキングダム', tab:'アニマルキングダム', city:'オーランド', tz:'America/New_York', lat:28.3553, lon:-81.5901},
-  {key:'dl', folder:'anaheim-disneyland', name:'ディズニーランド', tab:'ディズニーランド', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8121, lon:-117.9190},
-  {key:'dca', folder:'anaheim-california-adventure', name:'ディズニー・カリフォルニア・アドベンチャー', tab:'カリフォルニア・アドベンチャー', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8061, lon:-117.9209},
+  {key:'mk', folder:'orlando-magic-kingdom', name:'マジックキングダム', tab:'マジックキングダム', city:'オーランド', tz:'America/New_York', lat:28.4177, lon:-81.5812, map:true},
+  {key:'epcot', folder:'orlando-epcot', name:'エプコット', tab:'エプコット', city:'オーランド', tz:'America/New_York', lat:28.3747, lon:-81.5494, map:true},
+  {key:'hs', folder:'orlando-hollywood-studios', name:'ディズニー・ハリウッド・スタジオ', tab:'ハリウッド・スタジオ', city:'オーランド', tz:'America/New_York', lat:28.3575, lon:-81.5582, map:true},
+  {key:'ak', folder:'orlando-animal-kingdom', name:'ディズニー・アニマルキングダム', tab:'アニマルキングダム', city:'オーランド', tz:'America/New_York', lat:28.3553, lon:-81.5901, map:true},
+  {key:'dl', folder:'anaheim-disneyland', name:'ディズニーランド', tab:'ディズニーランド', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8121, lon:-117.9190, map:true},
+  {key:'dca', folder:'anaheim-california-adventure', name:'ディズニー・カリフォルニア・アドベンチャー', tab:'カリフォルニア・アドベンチャー', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8061, lon:-117.9209, map:true},
 ];
 const REFRESH_MS = 5 * 60e3;
 
@@ -332,6 +332,7 @@ const COMMONS = 'https://commons.wikimedia.org/wiki/File:';
 const LICENSES = {
   'CC BY 2.0': 'https://creativecommons.org/licenses/by/2.0/',
   'CC BY 3.0': 'https://creativecommons.org/licenses/by/3.0/',
+  'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
   'CC BY-SA 2.0': 'https://creativecommons.org/licenses/by-sa/2.0/',
   'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/',
 };
@@ -355,6 +356,42 @@ const PHOTOS = {
     {t:'night', pos:'40% 25%', by:'Fumihiko Ueno', lic:'CC BY 3.0', file:'Maihama,_Urayasu,_Chiba_Prefecture_279-0031,_Japan_-_panoramio_(10).jpg'},
     {t:'dusk', pos:'50% 50%', by:'Louiemantia', lic:'CC BY-SA 4.0', file:'Mt_Prometheus_at_Tokyo_DisneySea.jpg'},
     {t:'day', pos:'65% 45%', by:'othree', lic:'CC BY 2.0', file:'Tokyo_Disney_Sea_(52853629683).jpg'},
+  ],
+  'shanghai': [
+    {t:'night', pos:'35% 50%', by:'Jeremy Thompson', lic:'CC BY 2.0', file:'Ignite_the_Dream_-_A_Nighttime_Spectacular_of_Magic_and_Light_(28995480544).jpg'},
+    {t:'day', pos:'50% 35%', by:'MasaneMiyaPA', lic:'CC BY-SA 4.0', file:'上海迪士尼乐园奇幻童话城堡正面.jpg'},
+  ],
+  'hongkong': [
+    {t:'night', pos:'50% 55%', by:'Jeremy Thompson', lic:'CC BY 2.0', file:'Hong_Kong_Disneyland_-_53433035653.jpg'},
+    {t:'dusk', pos:'55% 30%', by:'Ashwin Kumar', lic:'CC BY-SA 2.0', file:'Hong_Kong_Disneyland_Castle.jpg'},
+    {t:'day', pos:'55% 30%', by:'NNNH', lic:'CC BY-SA 4.0', file:'Hong_Kong_Disneyland_Castle_in_2024-08.jpg'},
+  ],
+  'mk': [
+    {t:'night', pos:'50% 28%', by:'Pcaponebk', lic:'Public domain', file:'Cinderella\'s_Castle_at_night.jpg'},
+    {t:'dusk', pos:'50% 15%', by:'Theme Park Tourist', lic:'CC BY 2.0', file:'Mickey\'s_Not_So_Scary_(29173039223).jpg'},
+    {t:'day', pos:'50% 40%', by:'Kaleeb18', lic:'CC BY-SA 4.0', file:'Walt_Disney_World_Cinderella_Castle_in_2021.jpg'},
+  ],
+  'epcot': [
+    {t:'night', pos:'50% 40%', by:'Jedi94', lic:'CC BY-SA 4.0', file:'Spaceship_Earth_2021_night_lighting.jpg'},
+    {t:'dusk', pos:'50% 60%', by:'Niel F', lic:'CC BY 3.0', file:'Sunset_At_Epcot_(48339230).jpeg'},
+    {t:'day', pos:'50% 35%', by:'Jedi94', lic:'CC BY-SA 4.0', file:'Spaceship_Earth,_EPCOT.jpg'},
+  ],
+  'hs': [
+    {t:'night', pos:'60% 50%', by:'Tim Corradino', lic:'CC BY 2.0', file:'Sunset_Boulevard_(32166203893).jpg'},
+    {t:'day', pos:'35% 30%', by:'Jedi94', lic:'CC BY-SA 4.0', file:'The_Twilight_Zone_Tower_of_Terror,_2024.jpg'},
+  ],
+  'ak': [
+    {t:'night', pos:'30% 15%', by:'Chad Sparkes', lic:'CC BY 2.0', file:'Night_at_the_Forbidden_Mountain_(35548330320).jpg'},
+    {t:'day', pos:'50% 40%', by:'ThrillZing', lic:'CC BY 4.0', file:'Tree_of_Life_at_Animal_Kingdom,_Discovery_Island,_Disney\'s_Animal_Kingdom,_June_2006_-_ThrillZing.jpg'},
+  ],
+  'dl': [
+    {t:'night', pos:'50% 34%', by:'Sam Howzit', lic:'CC BY 2.0', file:'Sleeping_Beauty_Castle_At_Night_(28139046101).jpg'},
+    {t:'day', pos:'50% 24%', by:'CrispyCream27', lic:'CC BY-SA 4.0', file:'Sleeping_Beauty_Castle_2019.jpg'},
+  ],
+  'dca': [
+    {t:'night', pos:'50% 72%', by:'HarshLight', lic:'CC BY 2.0', file:'California_Adventure_Entrance_Night_2015.jpg'},
+    {t:'dusk', pos:'40% 50%', by:'CrispyCream27', lic:'CC BY-SA 4.0', file:'Pixarpiersunset2019.jpg'},
+    {t:'day', pos:'50% 50%', by:'Mignon Pelletier', lic:'CC BY-SA 2.0', file:'Incredicoaster.jpg'},
   ],
 };
 
@@ -473,7 +510,7 @@ function paintSky(ms) {
 
 // ── 背景写真 ─────────────────────────────────────────
 const photoUrl = p => COMMONS + encodeURI(p.file);
-const photoCredit = p => `<a href="${esc(photoUrl(p))}">写真: ${esc(p.by)}</a> / <a href="${LICENSES[p.lic]}">${esc(p.lic)}</a>`;
+const photoCredit = p => `<a href="${esc(photoUrl(p))}">写真: ${esc(p.by)}</a> / ` + (LICENSES[p.lic] ? `<a href="${LICENSES[p.lic]}">${esc(p.lic)}</a>` : esc(p.lic));  // パブリックドメインはリンクなし
 let shownPhoto = null;
 function renderPhotos() {
   const list = PHOTOS[park.key] || [];
