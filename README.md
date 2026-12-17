@@ -2,14 +2,14 @@
 
 **[Powered by Queue-Times.com](https://queue-times.com/)**
 
-ディズニーランド・パリと東京ディズニーリゾートの表示待ち時間を、5分おきに記録するリポジトリです。
+ディズニーの12パーク（東京、上海、香港、パリ、フロリダ、カリフォルニア）の表示待ち時間を、5分おきに記録するリポジトリです。
 待ち列シミュレーションの結果を実測と比べるための材料にします。
 
 ## ファイル
 
 | ファイル | 役割 |
 |---|---|
-| `collect.py` | 4パークの待ち時間を1回分取得し、CSVに追記する（Python 標準ライブラリのみ） |
+| `collect.py` | 12パークの待ち時間を1回分取得し、CSVに追記する（Python 標準ライブラリのみ） |
 | `.github/workflows/collect.yml` | `collect.py` を実行し、`data/` の変更をコミットする GitHub Actions。外部の cron-job.org から5分おきに起動する（下の「5分おきの起動」を参照） |
 | `data/<パーク>/<現地の日付>.csv` | 記録したデータ |
 | `index.html` | 記録をパークの画面のように見るボード（下を参照） |
@@ -59,6 +59,9 @@ GitHub Actions の `schedule` は、このリポジトリでは一度も動き�
 GitHub 上の `data/` から CSV を読み込み、開いている間は5分ごとに読み直します。
 その日の記録はタイムラインで再生でき、アトラクションごとに一日の推移も出ます。
 アトラクションは、園内マップの上のピンか、エリア別・待ち時間順のリストで見ます。どちらで見たかはブラウザが覚えています。
+上のタブは都市ごとにまとめ、東の都市から順に並べています。初めて開いたときは、現地が8〜22時のパークを東から探して出します。
+
+2026-12-17 に足した上海・香港・フロリダ・カリフォルニアの8パークには、背景写真・園内マップ・アトラクションの写真がまだありません。背景は写真の代わりの絵になり、アトラクションはリストで出ます。マップができたら、`index.html` の `PARKS` でそのパークに `map:true` を付けます。
 
 公開先: https://benjamin-taro.github.io/park-queue-log/
 （`.github/workflows/pages.yml` が、`index.html`、`img/`、`map/`、`ride-photos.json` のどれかを変えたときだけ公開し直します）
@@ -138,6 +141,18 @@ Commons で写真が削除されたり名前が変わったりすると、ボー
 | 28 | Disney Adventure World Paris | `paris-adventure-world` | Europe/Paris |
 | 274 | Tokyo Disneyland | `tokyo-disneyland` | Asia/Tokyo |
 | 275 | Tokyo DisneySea | `tokyo-disneysea` | Asia/Tokyo |
+| 30 | Shanghai Disneyland | `shanghai-disneyland` | Asia/Shanghai |
+| 31 | Disneyland Hong Kong | `hong-kong-disneyland` | Asia/Hong_Kong |
+| 6 | Disney Magic Kingdom | `orlando-magic-kingdom` | America/New_York |
+| 5 | Epcot | `orlando-epcot` | America/New_York |
+| 7 | Disney Hollywood Studios | `orlando-hollywood-studios` | America/New_York |
+| 8 | Animal Kingdom | `orlando-animal-kingdom` | America/New_York |
+| 16 | Disneyland | `anaheim-disneyland` | America/Los_Angeles |
+| 17 | Disney California Adventure | `anaheim-california-adventure` | America/Los_Angeles |
+
+上海・香港・フロリダ・カリフォルニアの8パークは 2026-12-17 から記録しています。それより前の日のファイルはありません。
+
+記録の CSV は、1日に1パークでおよそ 0.7〜2MB 増えます（アトラクションの数で決まります）。12パークで1日約15MB です。GitHub 上のリポジトリの大きさは、2026-12-17 時点の実績（4パークの約2.5日分で約10MB）から見て、12パークでは1日約12MB、1年で4GB余り増える見込みです。GitHub はリポジトリを5GBより小さく保つよう勧めているので、1年近く続けるなら、記録の置き方を考え直してください。
 
 ## CSVの列
 

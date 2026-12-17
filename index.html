@@ -27,10 +27,13 @@ header{background:var(--top);color:#fff}
 .brand{font-weight:800;font-size:17px;margin:0}
 .qt{margin-left:auto;font-size:14px;font-weight:700;text-decoration:none;background:#fff;color:var(--top);padding:6px 12px;border-radius:99px}
 .qt:hover,.qt:focus-visible{background:#ffe9ee}
-nav{display:flex;gap:8px;padding-bottom:12px}
-nav a{flex:none;display:grid;text-decoration:none;padding:8px 14px;border-radius:14px;background:rgba(255,255,255,.08);min-height:44px}
-nav a small{font-size:13px;opacity:.75;font-variant-numeric:tabular-nums}
-nav a span{font-weight:700;font-size:15px}
+/* パークのタブは都市ごとにまとめ、都市名の横に現地の時刻を出す。狭い画面では横にスクロールする */
+nav{display:flex;gap:8px 18px;padding-bottom:12px}
+@media(min-width:1200px){nav{flex-wrap:wrap}}
+.city{flex:none;display:grid;gap:4px}
+.city small{font-size:13px;opacity:.75;font-variant-numeric:tabular-nums;padding-left:4px}
+.city div{display:flex;gap:6px}
+nav a{flex:none;display:flex;align-items:center;text-decoration:none;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.08);min-height:44px;font-weight:700;font-size:15px}
 nav a[aria-current=page]{background:#fff;color:var(--top)}
 a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 
@@ -84,6 +87,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
 .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn.hot{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 #slider{flex:1 1 140px;accent-color:var(--acc);min-height:44px}
 #when{font-weight:800;font-variant-numeric:tabular-nums;min-width:4.2em}
 #date{min-height:44px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
@@ -269,6 +273,7 @@ footer li{margin:4px 0}
     </span>
     <label class="chk"><input type="checkbox" id="hideClosed">休止を隠す</label>
     <input type="date" id="date" aria-label="日付（パーク現地）">
+    <span class="maphint" id="noMap" hidden>このパークの園内マップはまだありません</span>
   </div>
   <section id="mapView" aria-label="園内マップ">
     <div class="map" id="map">
@@ -303,11 +308,20 @@ footer li{margin:4px 0}
 // ── 設定 ─────────────────────────────────────────────
 const OWNER = 'Benjamin-taro', REPO = 'park-queue-log', BRANCH = 'main';
 const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/data/`;
+// 東の都市から順に並べる。tab はタブに出す短い名前。map は園内マップ（map/<key>.svg）があるパーク
 const PARKS = [
-  {key:'paris-park', folder:'paris-disneyland-park', name:'ディズニーランド・パーク', city:'パリ', tz:'Europe/Paris', lat:48.8722, lon:2.7758},
-  {key:'paris-adventure', folder:'paris-adventure-world', name:'ディズニー・アドベンチャー・ワールド', city:'パリ', tz:'Europe/Paris', lat:48.8673, lon:2.7790},
-  {key:'tdl', folder:'tokyo-disneyland', name:'東京ディズニーランド', city:'東京', tz:'Asia/Tokyo', lat:35.6348, lon:139.8793},
-  {key:'tds', folder:'tokyo-disneysea', name:'東京ディズニーシー', city:'東京', tz:'Asia/Tokyo', lat:35.6271, lon:139.8891},
+  {key:'tdl', folder:'tokyo-disneyland', name:'東京ディズニーランド', tab:'ディズニーランド', city:'東京', tz:'Asia/Tokyo', lat:35.6348, lon:139.8793, map:true},
+  {key:'tds', folder:'tokyo-disneysea', name:'東京ディズニーシー', tab:'ディズニーシー', city:'東京', tz:'Asia/Tokyo', lat:35.6271, lon:139.8891, map:true},
+  {key:'shanghai', folder:'shanghai-disneyland', name:'上海ディズニーランド', tab:'ディズニーランド', city:'上海', tz:'Asia/Shanghai', lat:31.1440, lon:121.6570},
+  {key:'hongkong', folder:'hong-kong-disneyland', name:'香港ディズニーランド', tab:'ディズニーランド', city:'香港', tz:'Asia/Hong_Kong', lat:22.3130, lon:114.0413},
+  {key:'paris-park', folder:'paris-disneyland-park', name:'ディズニーランド・パーク', tab:'ディズニーランド・パーク', city:'パリ', tz:'Europe/Paris', lat:48.8722, lon:2.7758, map:true},
+  {key:'paris-adventure', folder:'paris-adventure-world', name:'ディズニー・アドベンチャー・ワールド', tab:'アドベンチャー・ワールド', city:'パリ', tz:'Europe/Paris', lat:48.8673, lon:2.7790, map:true},
+  {key:'mk', folder:'orlando-magic-kingdom', name:'マジックキングダム', tab:'マジックキングダム', city:'オーランド', tz:'America/New_York', lat:28.4177, lon:-81.5812},
+  {key:'epcot', folder:'orlando-epcot', name:'エプコット', tab:'エプコット', city:'オーランド', tz:'America/New_York', lat:28.3747, lon:-81.5494},
+  {key:'hs', folder:'orlando-hollywood-studios', name:'ディズニー・ハリウッド・スタジオ', tab:'ハリウッド・スタジオ', city:'オーランド', tz:'America/New_York', lat:28.3575, lon:-81.5582},
+  {key:'ak', folder:'orlando-animal-kingdom', name:'ディズニー・アニマルキングダム', tab:'アニマルキングダム', city:'オーランド', tz:'America/New_York', lat:28.3553, lon:-81.5901},
+  {key:'dl', folder:'anaheim-disneyland', name:'ディズニーランド', tab:'ディズニーランド', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8121, lon:-117.9190},
+  {key:'dca', folder:'anaheim-california-adventure', name:'ディズニー・カリフォルニア・アドベンチャー', tab:'カリフォルニア・アドベンチャー', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8061, lon:-117.9209},
 ];
 const REFRESH_MS = 5 * 60e3;
 
@@ -493,7 +507,12 @@ function paintPhotos(alt) {
 
 // ── 描画 ─────────────────────────────────────────────
 function renderTabs() {
-  $('#tabs').innerHTML = PARKS.map(p => `<a href="#${p.key}"${p === park ? ' aria-current="page"' : ''}><small data-tz="${p.tz}">${p.city} ${hm(p.tz, Date.now())}</small><span>${p.name}</span></a>`).join('');
+  const cities = [...new Set(PARKS.map(p => p.city))];
+  $('#tabs').innerHTML = cities.map(c => {
+    const ps = PARKS.filter(p => p.city === c);
+    return `<div class="city"><small data-tz="${ps[0].tz}">${c} ${hm(ps[0].tz, Date.now())}</small><div>`
+      + ps.map(p => `<a href="#${p.key}" aria-label="${esc(p.name)}"${p === park ? ' aria-current="page"' : ''}>${esc(p.tab)}</a>`).join('') + '</div></div>';
+  }).join('');
   $('#tabs [aria-current]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
 }
 function tickTabs() {
@@ -628,6 +647,7 @@ const mapEl = $('#map'), mapIn = $('#mapIn');
 async function loadMap() {
   const key = park.key;
   mapIn.innerHTML = ''; cam.fitted = false; selected = null; renderPins(); renderSheet();
+  if (!park.map) return;
   try {
     const res = await fetch(`map/${key}.svg`);
     if (!res.ok) throw new Error(res.status);
@@ -719,6 +739,12 @@ function zoomAt(px, py, f) {
 
 function setView(v) {
   view = v; store.view = v; save();
+  showView();
+}
+// 園内マップがまだないパークでは、選んだ表示は覚えたままリストを出す
+function showView() {
+  const hasMap = !!park?.map, v = hasMap ? view : 'list';
+  $('#vMap').disabled = !hasMap; $('#noMap').hidden = hasMap;
   $('#vMap').setAttribute('aria-pressed', v === 'map'); $('#vList').setAttribute('aria-pressed', v === 'list');
   $('#mapView').hidden = v !== 'map'; $('#board').hidden = $('#sorts').hidden = v === 'map';
   if (v === 'map') fitMap();
@@ -778,12 +804,13 @@ function selectPark(key) {
   date = ymd(p.tz); follow = true; data = null; live = true;
   const di = $('#date'); di.max = date; di.value = date;
   renderTabs(); renderPhotos(); renderHero(); renderDay(); $('#board').innerHTML = ''; nodes.clear();
-  loadMap(); load();
+  showView(); loadMap(); load();
 }
 
+// 初めて開いたときは、現地が8〜22時のパークを東から探して出す
 function defaultPark() {
-  const hTokyo = parseInt(fmt('Asia/Tokyo', {hour:'numeric'}).format(Date.now()), 10);
-  return hTokyo >= 8 && hTokyo < 22 ? 'tdl' : 'paris-park';
+  const p = PARKS.find(p => { const h = parseInt(fmt(p.tz, {hour:'numeric'}).format(Date.now()), 10); return h >= 8 && h < 22; });
+  return (p || PARKS[0]).key;
 }
 
 // ── イベント ─────────────────────────────────────────

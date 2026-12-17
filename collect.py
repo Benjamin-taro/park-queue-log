@@ -1,4 +1,4 @@
-"""Queue-Times.com から4パークの待ち時間を1回分取得し、CSVに追記する。
+"""Queue-Times.com からディズニーの12パークの待ち時間を1回分取得し、CSVに追記する。
 
 使い方: python3 collect.py
 書き出し先: data/<パークのフォルダ名>/<パーク現地の日付>.csv
@@ -19,6 +19,14 @@ PARKS = {
     28: ("paris-adventure-world", "Europe/Paris"),
     274: ("tokyo-disneyland", "Asia/Tokyo"),
     275: ("tokyo-disneysea", "Asia/Tokyo"),
+    16: ("anaheim-disneyland", "America/Los_Angeles"),
+    17: ("anaheim-california-adventure", "America/Los_Angeles"),
+    6: ("orlando-magic-kingdom", "America/New_York"),
+    5: ("orlando-epcot", "America/New_York"),
+    7: ("orlando-hollywood-studios", "America/New_York"),
+    8: ("orlando-animal-kingdom", "America/New_York"),
+    30: ("shanghai-disneyland", "Asia/Shanghai"),
+    31: ("hong-kong-disneyland", "Asia/Hong_Kong"),
 }
 URL = "https://queue-times.com/parks/{}/queue_times.json"
 USER_AGENT = "park-queue-log/1.0 (personal learning project)"
@@ -29,7 +37,8 @@ HEADER = ["fetched_at_utc", "local_time", "land", "ride_id", "ride_name",
 
 def fetch(park_id):
     req = urllib.request.Request(URL.format(park_id), headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=30) as res:
+    # 12パークを順に取るので、1つが詰まっても収集の制限時間（5分）に収まるよう短めに切る
+    with urllib.request.urlopen(req, timeout=20) as res:
         return json.load(res)
 
 
