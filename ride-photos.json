@@ -729,5 +729,61 @@
   "licUrl": "https://creativecommons.org/licenses/by-sa/3.0",
   "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Maihama%2C_Urayasu%2C_Chiba_Prefecture_279-0031%2C_Japan_-_panoramio_-_jetsun_%2854%29.jpg/500px-Maihama%2C_Urayasu%2C_Chiba_Prefecture_279-0031%2C_Japan_-_panoramio_-_jetsun_%2854%29.jpg",
   "src2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Maihama%2C_Urayasu%2C_Chiba_Prefecture_279-0031%2C_Japan_-_panoramio_-_jetsun_%2854%29.jpg/960px-Maihama%2C_Urayasu%2C_Chiba_Prefecture_279-0031%2C_Japan_-_panoramio_-_jetsun_%2854%29.jpg"
+ },
+ "8042": {
+  "page": "https://commons.wikimedia.org/wiki/File:Scuttle%27s_Scooters,_Tokyo_DisneySea_(5886741575).jpg",
+  "by": "Jeremy Thompson",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0",
+  "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Scuttle%27s_Scooters%2C_Tokyo_DisneySea_%285886741575%29.jpg/500px-Scuttle%27s_Scooters%2C_Tokyo_DisneySea_%285886741575%29.jpg",
+  "src2": "https://upload.wikimedia.org/wikipedia/commons/4/45/Scuttle%27s_Scooters%2C_Tokyo_DisneySea_%285886741575%29.jpg",
+  "pos": "50% 45%"
+ },
+ "8044": {
+  "page": "https://commons.wikimedia.org/wiki/File:Laika_ac_Tokyo_DisneySea_(7861688912).jpg",
+  "by": "Laika ac from USA",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Laika_ac_Tokyo_DisneySea_%287861688912%29.jpg/500px-Laika_ac_Tokyo_DisneySea_%287861688912%29.jpg",
+  "src2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Laika_ac_Tokyo_DisneySea_%287861688912%29.jpg/960px-Laika_ac_Tokyo_DisneySea_%287861688912%29.jpg"
+ },
+ "8045": {
+  "page": "https://commons.wikimedia.org/wiki/File:Tokyo_DisneySea_(24276983924).jpg",
+  "by": "Laika ac from UK",
+  "lic": "CC BY-SA 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+  "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Tokyo_DisneySea_%2824276983924%29.jpg/500px-Tokyo_DisneySea_%2824276983924%29.jpg",
+  "src2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Tokyo_DisneySea_%2824276983924%29.jpg/960px-Tokyo_DisneySea_%2824276983924%29.jpg",
+  "pos": "50% 90%"
+ },
+ "8022": {
+  "page": "https://commons.wikimedia.org/wiki/File:Tokyo_DisneySea_Mermaid_Lagoon.jpg",
+  "by": "Gallerdude",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Tokyo_DisneySea_Mermaid_Lagoon.jpg/500px-Tokyo_DisneySea_Mermaid_Lagoon.jpg",
+  "src2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Tokyo_DisneySea_Mermaid_Lagoon.jpg/960px-Tokyo_DisneySea_Mermaid_Lagoon.jpg",
+  "area": "マーメイドラグーン",
+  "pos": "50% 70%"
+ },
+ "8026": {
+  "page": "https://commons.wikimedia.org/wiki/File:Tokyo_DisneySea_Mermaid_Lagoon.jpg",
+  "by": "Gallerdude",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Tokyo_DisneySea_Mermaid_Lagoon.jpg/500px-Tokyo_DisneySea_Mermaid_Lagoon.jpg",
+  "src2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Tokyo_DisneySea_Mermaid_Lagoon.jpg/960px-Tokyo_DisneySea_Mermaid_Lagoon.jpg",
+  "area": "マーメイドラグーン",
+  "pos": "50% 70%"
+ },
+ "8043": {
+  "page": "https://commons.wikimedia.org/wiki/File:Tokyo_DisneySea_Mermaid_Lagoon.jpg",
+  "by": "Gallerdude",
+  "lic": "CC BY-SA 4.0",
+  "licUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Tokyo_DisneySea_Mermaid_Lagoon.jpg/500px-Tokyo_DisneySea_Mermaid_Lagoon.jpg",
+  "src2": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Tokyo_DisneySea_Mermaid_Lagoon.jpg/960px-Tokyo_DisneySea_Mermaid_Lagoon.jpg",
+  "area": "マーメイドラグーン",
+  "pos": "50% 70%"
  }
 }

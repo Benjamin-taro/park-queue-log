@@ -165,7 +165,9 @@ main{padding-block:16px 40px}
 .sheet .x{position:sticky;top:0;z-index:1;align-self:flex-end;min-height:36px;padding:0 12px;font-size:14px}
 .shot{position:relative;margin:0;border-radius:16px;overflow:hidden;background:var(--line);aspect-ratio:16/9;max-height:30vh;box-shadow:0 10px 28px -8px rgba(0,0,0,.5)}
 .shot img{display:block;width:100%;height:100%;object-fit:cover}
-.shot figcaption{position:absolute;right:8px;bottom:6px;max-width:calc(100% - 16px);font-size:11px;color:#fff;background:rgba(6,10,24,.55);padding:1px 8px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot figcaption,.shot .note{position:absolute;max-width:calc(100% - 16px);font-size:11px;color:#fff;background:rgba(6,10,24,.55);padding:1px 8px;border-radius:99px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shot figcaption{right:8px;bottom:6px}
+.shot .note{left:8px;top:6px}  /* アトラクションの写真がなく、エリアの写真を出しているとき */
 .shot a{color:inherit}
 .maphint{margin:6px 0 0;font-size:13px;color:var(--mute)}
 .unplaced{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0;font-size:14px;color:var(--mute)}
@@ -292,7 +294,7 @@ footer li{margin:4px 0}
     <li>「値の更新」は、その値が Queue-Times 側で最後に更新された時刻です。30分以上前のときだけ出します。</li>
     <li id="photoCredits"></li>
     <li>園内マップは <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap contributors</a> の地図データ（ODbL）から描いています。ピンの位置はおおよそです。</li>
-    <li>ピンを押したときのアトラクションの写真は、Wikimedia Commons の自由ライセンスの写真を、Wikimedia から直接読み込み、枠に合わせて切り取って出しています。撮影者とライセンスは写真の右下に出しています。</li>
+    <li>ピンを押したときのアトラクションの写真は、Wikimedia Commons の自由ライセンスの写真を、Wikimedia から直接読み込み、枠に合わせて切り取って出しています。撮影者とライセンスは写真の右下に出しています。アトラクションそのものの写真がないときは代わりにエリアの写真を出すことがあり、そのときは写真の左上にエリア名を出しています。</li>
   </ul>
 </div></footer>
 
@@ -661,6 +663,7 @@ function renderPins() {
 // アトラクションの写真は Wikimedia Commons の縮小版を直接読み込む（tools/ride_photos.py が一覧を作る）。
 // 読み込めない写真（Commons で削除されたものなど）は枠ごと消す
 const ridePhoto = p => `<figure class="shot"><img src="${esc(p.src)}" srcset="${esc(p.src)} 500w, ${esc(p.src2)} 960w" sizes="380px" alt="" decoding="async" style="object-position:${esc(p.pos || '50% 50%')}" onerror="this.parentNode.remove()">`
+  + (p.area ? `<span class="note">エリアの写真: ${esc(p.area)}</span>` : '')
   + `<figcaption><a href="${esc(p.page)}" rel="noopener">写真: ${esc(p.by)}</a> / ${p.licUrl ? `<a href="${esc(p.licUrl)}" rel="noopener">${esc(p.lic)}</a>` : esc(p.lic)}</figcaption></figure>`;
 async function loadRidePhotos() {
   ridePhotos = {};

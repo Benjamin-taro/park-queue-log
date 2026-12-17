@@ -100,6 +100,15 @@ PHOTOS = [
     (8028, "Journey to the Center of the Earth Tokyo DisneySea 01.jpg"),  # Journey to the Center of the Earth
     (8051, "Nemo & Friends SeaRider 1.jpg"),  # Nemo & Friends SeaRider
     (8037, "Maihama, Urayasu, Chiba Prefecture 279-0031, Japan - panoramio - jetsun (54).jpg"),  # Big City Vehicles
+    (8042, "Scuttle's Scooters, Tokyo DisneySea (5886741575).jpg", "50% 45%"),  # Scuttle's Scooters
+    (8044, "Laika ac Tokyo DisneySea (7861688912).jpg"),  # Blowfish Balloon Race
+    (8045, "Tokyo DisneySea (24276983924).jpg", "50% 90%"),  # The Whirlpool
+]
+
+# アトラクションの写真が見つからないときに代わりに出すエリアの写真。(ride_id, ファイル名, エリア名, 切り取り位置)
+# ボードでは写真の左上にエリア名を出し、アトラクションそのものの写真ではないとわかるようにする
+AREAS = [
+    ((8022, 8026, 8043), "Tokyo DisneySea Mermaid Lagoon.jpg", "マーメイドラグーン", "50% 70%"),  # Ariel's Playground, Mermaid Lagoon Theater, Jumpin' Jellyfish
 ]
 
 
@@ -122,7 +131,7 @@ def text(md, key):
 
 
 def main():
-    files = sorted({"File:" + f for _, f, *_ in PHOTOS})
+    files = sorted({"File:" + f for _, f, *_ in PHOTOS + AREAS})
     meta = {}
     for i in range(0, len(files), 40):
         r = api(action="query", prop="imageinfo", titles="|".join(files[i:i + 40]), iiprop="url|size|extmetadata", iiurlwidth=500)
@@ -142,11 +151,17 @@ def main():
                 "licUrl": md.get("LicenseUrl", {}).get("value", ""), "src": small, "src2": big}
         time.sleep(1)
     out = {}
-    for ids, f, *pos in PHOTOS:
+
+    def put(ids, f, **extra):
         m = meta.get("File:" + f)
-        if not m: continue
+        if not m: return
         for i in ids if isinstance(ids, tuple) else (ids,):
-            out[str(i)] = dict(m, **({"pos": pos[0]} if pos else {}))
+            out[str(i)] = dict(m, **extra)
+
+    for ids, f, *pos in PHOTOS:
+        put(ids, f, **({"pos": pos[0]} if pos else {}))
+    for ids, f, area, pos in AREAS:
+        put(ids, f, area=area, pos=pos)
     json.dump(out, open(os.path.join(ROOT, "ride-photos.json"), "w"), ensure_ascii=False, indent=1)
     print(f"{len(out)} 件を ride-photos.json に書きました")
 
