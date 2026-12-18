@@ -70,7 +70,8 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .dayhead h2{margin:0;font-size:19px}
 .dayhead p{margin:0;color:var(--mute);font-size:14px}
 .chart{position:relative;height:120px;margin-top:10px;background:var(--card);border-radius:16px;touch-action:pan-y;cursor:pointer;padding:10px 0 24px}
-.chart svg{width:100%;height:100%;display:block;overflow:visible}
+.chart svg{position:relative;width:100%;height:100%;display:block;overflow:visible}
+#opband{position:absolute;top:6px;bottom:20px;background:color-mix(in srgb,var(--acc) 9%,transparent);border-inline:1px solid color-mix(in srgb,var(--acc) 30%,transparent);pointer-events:none}
 #avgPath{fill:none;stroke:var(--acc);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 #openPath{fill:none;stroke:var(--mute);stroke-width:1.2;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 #cmark{position:absolute;top:6px;bottom:20px;width:2px;background:var(--ink);transform:translateX(-1px);pointer-events:none}
@@ -80,6 +81,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .legend span{white-space:nowrap}
 .legend i{display:inline-block;width:18px;height:0;border-top:3px solid var(--acc);vertical-align:middle;margin-right:6px}
 .legend i.o{border-top:2px dashed var(--mute)}
+.legend i.b{height:12px;border:0;border-radius:3px;background:color-mix(in srgb,var(--acc) 18%,transparent)}
 
 /* 操作バー */
 .ctl{position:sticky;top:0;z-index:5;background:var(--bg);padding-block:10px;border-bottom:1px solid var(--line)}
@@ -90,7 +92,22 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .btn:disabled{opacity:.45;cursor:not-allowed}
 #slider{flex:1 1 140px;accent-color:var(--acc);min-height:44px}
 #when{font-weight:800;font-variant-numeric:tabular-nums;min-width:4.2em}
-#date{min-height:44px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}
+/* カレンダー */
+.cal{position:relative}
+#dateBtn{font-variant-numeric:tabular-nums}
+#dateBtn::after{content:"▾";margin-left:6px;font-size:12px}
+.calpop{position:absolute;z-index:20;top:calc(100% + 6px);left:0;width:300px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 34px -10px rgba(0,0,0,.45)}
+.calhead{display:flex;align-items:center;justify-content:space-between;font-weight:800}
+.calhead .btn{width:44px;padding:0}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:6px;text-align:center}
+.calgrid small{font-size:12px;color:var(--mute);padding:4px 0}
+.calgrid small:first-child{color:var(--acc)}
+.calgrid button{height:38px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer}
+.calgrid button.has{font-weight:800;background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.calgrid button.today{box-shadow:inset 0 0 0 2px var(--acc)}
+.calgrid button[aria-current=date]{background:var(--ink);color:var(--bg)}
+.calgrid button:disabled{color:var(--mute);opacity:.45;cursor:default;background:none}
+.calnote{margin:8px 0 0;font-size:12px;color:var(--mute)}
 .opts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .chk{display:flex;align-items:center;gap:6px;min-height:44px;font-size:15px}
 .chk input{width:20px;height:20px;accent-color:var(--acc)}
@@ -248,10 +265,11 @@ footer li{margin:4px 0}
 <section class="day band" aria-label="一日の流れ"><div class="wrap">
   <div class="dayhead"><h2>この日の流れ</h2><p id="range"></p></div>
   <div class="chart" id="chart" role="img" aria-label="この日の平均待ち時間の推移。クリックかドラッグでその時刻に移動">
+    <i id="opband"></i>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path id="openPath"/><path id="avgPath"/></svg>
     <i id="cmark"></i><div id="ticks"></div>
   </div>
-  <p class="legend"><span><i></i>平均待ち（営業中のアトラクション）</span><span><i class="o"></i>営業中の数</span></p>
+  <p class="legend"><span><i></i>平均待ち（営業中のアトラクション）</span><span><i class="o"></i>営業中の数</span><span><i class="b"></i>営業していた時間</span></p>
 </div></section>
 
 <div class="ctl band"><div class="wrap">
@@ -272,7 +290,10 @@ footer li{margin:4px 0}
       <button class="btn" id="byWait" type="button" aria-pressed="false">待ち時間順</button>
     </span>
     <label class="chk"><input type="checkbox" id="hideClosed">休止を隠す</label>
-    <input type="date" id="date" aria-label="日付（パーク現地）">
+    <div class="cal">
+      <button class="btn" id="dateBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="calPop"></button>
+      <div class="calpop" id="calPop" role="dialog" aria-label="日付を選ぶ（パーク現地の日付）" hidden></div>
+    </div>
     <span class="maphint" id="noMap" hidden>このパークの園内マップはまだありません</span>
   </div>
   <section id="mapView" aria-label="園内マップ">
@@ -297,6 +318,7 @@ footer li{margin:4px 0}
     <li>表示待ち時間（分）です。Queue-Times.com から5分おきに取った記録を、GitHub の <a id="repoLink" href="#">park-queue-log</a> から読み込み、開いている間も5分ごとに読み直します。</li>
     <li>休止中のアトラクションは記録上 0分 なので「休止」と出しています。シングルライダーは別の列として並べ、平均といちばん長い待ちの計算からは外しています。</li>
     <li>「値の更新」は、その値が Queue-Times 側で最後に更新された時刻です。30分以上前のときだけ出します。</li>
+    <li>「この日の流れ」の営業時間は、記録から割り出したものです（アトラクションの3割以上が「営業中」の時間）。公式の開園・閉園より少し遅れて出ます。</li>
     <li id="photoCredits"></li>
     <li>園内マップは <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap contributors</a> の地図データ（ODbL）から描いています。ピンの位置はおおよそです。</li>
     <li>ピンを押したときのアトラクションの写真は、Wikimedia Commons の自由ライセンスの写真を、Wikimedia から直接読み込み、枠に合わせて切り取って出しています。撮影者とライセンスは写真の右下に出しています。アトラクションそのものの写真がないときは代わりにエリアの写真を出すことがあり、そのときは写真の左上にエリア名を出しています。</li>
@@ -432,7 +454,23 @@ function parseCSV(t) {
   return rows;
 }
 
-function build(rows) {
+// 営業していた時間を記録から割り出す。夜も「営業中」のままのショーがあるので、その日いちばん多いときの
+// 3割（3つ以上）が開いている時刻を営業中とみなす。2時間未満のすき間はつなぎ、いちばん長く続いた分を選ぶ。
+// 0〜4時の記録は前の日の営業の続き（深夜まで開く日）なので数えない
+const hourOf = (tz, ms) => parseInt(fmt(tz, {hour:'numeric'}).format(ms), 10);
+function hoursOf(snaps, tz) {
+  const need = Math.max(3, Math.round(Math.max(0, ...snaps.map(s => s.open)) * 0.3));
+  let best = null, cur = null;
+  for (const s of snaps) {
+    if (s.open < need || hourOf(tz, s.ms) < 4) continue;
+    if (cur && s.ms - cur.to < 2 * 3600e3) cur.to = s.ms; else cur = {from: s.ms, to: s.ms};
+    if (!best || cur.to - cur.from > best.to - best.from) best = cur;
+  }
+  return best && best.to > best.from ? best : null;  // 1回だけでは時間と言えない
+}
+const MARGIN_MS = 30 * 6e4;  // 一日の流れは、営業時間の前後30分まで出す
+
+function build(rows, tz, today) {
   const head = rows.shift() || [], c = Object.fromEntries(head.map((k, i) => [k, i]));
   const bySnap = new Map(), rides = new Map();
   for (const r of rows) {
@@ -443,21 +481,34 @@ function build(rows) {
     rides.set(id, {id, name: r[c.ride_name], land: r[c.land] || 'その他', sr: isSR(r[c.ride_name])});
     s.v.set(id, {open: r[c.is_open] === '1', wait: +r[c.wait_time] || 0, upd: r[c.last_updated]});
   }
-  const snaps = [...bySnap.values()].sort((a, b) => a.ms - b.ms);
-  if (!snaps.length) return null;
-  let maxW = 30, maxAvg = 20, total = 0;
-  for (const s of snaps) {
+  const all = [...bySnap.values()].sort((a, b) => a.ms - b.ms);
+  if (!all.length) return null;
+  for (const s of all) {
     const main = [...s.v.entries()].filter(([id]) => !rides.get(id).sr).map(([, x]) => x);
     const open = main.filter(x => x.open);
     s.total = main.length; s.open = open.length;
     s.avg = open.length ? open.reduce((a, x) => a + x.wait, 0) / open.length : null;
+  }
+  // 営業時間がわかれば、その前後30分だけにする。今日の分は、閉園後も最新の記録まで残す
+  const hours = hoursOf(all, tz);
+  const snaps = hours ? all.filter(s => s.ms >= hours.from - MARGIN_MS && (today || s.ms <= hours.to + MARGIN_MS)) : all;
+  if (hours) {
+    hours.started = hours.from === all[0].ms;                 // 記録を始めたときにはもう開いていた
+    if (hours.to === all.at(-1).ms) {
+      hours.ongoing = today;                                  // 今も営業中
+      hours.late = !today && hourOf(tz, hours.to) >= 23;      // 日付が変わっても開いていた
+    }
+  }
+  let maxW = 30, maxAvg = 20, total = 0;
+  for (const s of snaps) {
     total = Math.max(total, s.total);
     if (s.avg > maxAvg) maxAvg = s.avg;
     for (const x of s.v.values()) if (x.open && x.wait > maxW) maxW = x.wait;
   }
   const t0 = snaps[0].ms, span = Math.max(snaps.at(-1).ms - t0, 1);
   const xs = snaps.map(s => snaps.length > 1 ? (s.ms - t0) / span * 100 : 50);
-  return {snaps, rides: [...rides.values()], byId: rides, xs, maxW, maxAvg, total};
+  const at = ms => snaps.length > 1 ? clamp((ms - t0) / span * 100, 0, 100) : 50;
+  return {snaps, rides: [...rides.values()], byId: rides, xs, maxW, maxAvg, total, hours, at};
 }
 
 function linePath(vals, xs, max, h, pad = 2) {
@@ -582,16 +633,28 @@ function renderHero() {
 
 function renderDay() {
   const ticks = $('#ticks');
+  const band = $('#opband'), hrs = data?.hours;
+  band.hidden = !hrs;
+  if (hrs) { const a = data.at(hrs.from), b = hrs.ongoing ? 100 : data.at(hrs.to); band.style.left = a + '%'; band.style.width = Math.max(b - a, 0.5) + '%'; }
   if (!data) { $('#avgPath').setAttribute('d', ''); $('#openPath').setAttribute('d', ''); ticks.innerHTML = ''; $('#range').textContent = ''; return; }
   const {snaps, xs} = data;
   $('#avgPath').setAttribute('d', linePath(snaps.map(s => s.avg), xs, data.maxAvg * 1.1, 100, 4));
   $('#openPath').setAttribute('d', linePath(snaps.map(s => s.open), xs, Math.max(data.total, 1), 100, 4));
   let marks = [], prev = null;
-  snaps.forEach((s, i) => { const h = parseInt(fmt(park.tz, {hour:'numeric'}).format(s.ms), 10); if (prev !== null && h !== prev) marks.push([xs[i], h]); prev = h; });
+  snaps.forEach((s, i) => { const h = hourOf(park.tz, s.ms); if (prev !== null && h !== prev) marks.push([xs[i], h]); prev = h; });
   if (marks.length > 12) marks = marks.filter(([, h]) => h % 3 === 0);
   else if (marks.length > 7) marks = marks.filter(([, h]) => h % 2 === 0);
   ticks.innerHTML = marks.map(([x, h]) => `<span style="left:${x}%">${h}時</span>`).join('');
-  $('#range').textContent = `${hm(park.tz, snaps[0].ms)}〜${hm(park.tz, snaps.at(-1).ms)}（${park.city}時間）・記録 ${snaps.length} 回${snaps.length < 2 ? '（記録がたまると線が出ます）' : ''}`;
+  // 営業時間は記録から割り出したものなので「ごろ」を付ける（東京では公式の時刻より5〜10分遅れて「営業中」になった）
+  const city = `${park.city}時間`;
+  let span;
+  if (!hrs) span = `${hm(park.tz, snaps[0].ms)}〜${hm(park.tz, snaps.at(-1).ms)}（${city}）`
+    + (snaps.some(s => s.open) ? '' : date === ymd(park.tz) ? '・この日の営業はまだ始まっていません' : '・営業の記録はありません');
+  else {
+    const from = hm(park.tz, hrs.from) + (hrs.started ? '（記録の開始）' : '');
+    span = (hrs.ongoing ? `${from}${hrs.started ? '' : 'ごろ'}から営業中` : `営業 ${from}〜${hrs.late ? '翌日' : hm(park.tz, hrs.to) + 'ごろ'}`) + `（${city}、記録から）`;
+  }
+  $('#range').textContent = `${span}・記録 ${snaps.length} 回${snaps.length < 2 ? '（記録がたまると線が出ます）' : ''}`;
   const sl = $('#slider'); sl.max = snaps.length - 1;
 }
 
@@ -787,6 +850,74 @@ function showView() {
   if (v === 'map') fitMap();
 }
 
+// ── カレンダー ───────────────────────────────────────
+// 記録のある日は、GitHub にあるこのリポジトリの data/ の一覧（<フォルダ>/<日付>.csv）で調べる。
+// 初めてカレンダーを開いたときに一度だけ読む。読めなかったときは、今日までのどの日も選べるようにする
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+const dow = d => new Date(d + 'T00:00:00Z').getUTCDay();
+const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
+let recDays = null, recLoad = null, calMonth = '';  // recDays: null は読み込み中、false は失敗、ふだんはフォルダ名 → 日付の Set
+async function loadRecDays() {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${BRANCH}:data?recursive=1`);
+    if (!res.ok) throw new Error(res.status);
+    const days = {};
+    for (const {path} of (await res.json()).tree) {
+      const m = path.match(/^([^/]+)\/(\d{4}-\d{2}-\d{2})\.csv$/);
+      if (m) (days[m[1]] ||= new Set()).add(m[2]);
+    }
+    recDays = days;
+  } catch { recDays = false; }
+}
+function renderDateBtn() {
+  const [, m, d] = date.split('-').map(Number), b = $('#dateBtn');
+  b.textContent = `${m}月${d}日（${WEEK[dow(date)]}）`;
+  b.setAttribute('aria-label', `表示する日 ${m}月${d}日（${park.city}時間）。押すとカレンダーが開きます`);
+}
+function renderCal() {
+  const today = ymd(park.tz), known = recDays ? recDays[park.folder] || new Set() : null;  // null のときは記録の有無で絞らない
+  const first = known?.size ? [...known].sort()[0].slice(0, 7) : null;
+  const [y, m] = calMonth.split('-').map(Number), lead = dow(calMonth + '-01'), len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let cells = WEEK.map(w => `<small>${w}</small>`).join('') + '<span></span>'.repeat(lead);
+  for (let d = 1; d <= len; d++) {
+    const k = `${calMonth}-${String(d).padStart(2, '0')}`, has = !!known?.has(k);
+    const ok = k <= today && (!known || has || k === today);
+    cells += `<button type="button" data-d="${k}" class="${has ? 'has' : ''}${k === today ? ' today' : ''}"${k === date ? ' aria-current="date"' : ''}${ok ? '' : ' disabled'}`
+      + ` aria-label="${m}月${d}日（${WEEK[(lead + d - 1) % 7]}）${has ? ' 記録あり' : ''}">${d}</button>`;
+  }
+  $('#calPop').innerHTML = `<div class="calhead">`
+    + `<button class="btn" type="button" data-m="-1" aria-label="前の月"${first && calMonth <= first ? ' disabled' : ''}>‹</button>`
+    + `<span>${y}年${m}月</span>`
+    + `<button class="btn" type="button" data-m="1" aria-label="次の月"${calMonth >= today.slice(0, 7) ? ' disabled' : ''}>›</button></div>`
+    + `<div class="calgrid">${cells}</div><p class="calnote">`
+    + (recDays === null ? '記録のある日を調べています…' : recDays ? '色の付いた日に記録があります。' : '記録のある日を調べられませんでした。')
+    + `日付は${esc(park.city)}時間です。</p>`;
+}
+function openCal() {
+  const pop = $('#calPop');
+  calMonth = date.slice(0, 7); pop.hidden = false; pop.style.left = '';
+  $('#dateBtn').setAttribute('aria-expanded', 'true');
+  renderCal();
+  const r = pop.getBoundingClientRect();
+  if (r.right > innerWidth - 8) pop.style.left = `${innerWidth - 8 - r.right}px`;  // 画面の右にはみ出さないようにずらす
+  pop.querySelector('[aria-current]:not(:disabled), .today')?.focus();
+  (recLoad ||= loadRecDays()).then(() => {
+    if (pop.hidden) return;
+    const f = document.activeElement?.dataset?.d;
+    renderCal();
+    if (f) pop.querySelector(`[data-d="${f}"]`)?.focus();
+  });
+}
+function closeCal(back) {
+  if ($('#calPop').hidden) return;
+  $('#calPop').hidden = true; $('#dateBtn').setAttribute('aria-expanded', 'false');
+  if (back) $('#dateBtn').focus();
+}
+function pickDate(d) {
+  stop(); date = d; follow = date === ymd(park.tz); data = null; live = follow;
+  renderDateBtn(); renderDay(); renderHero(); $('#board').innerHTML = ''; nodes.clear(); load();
+}
+
 // ── 動き ─────────────────────────────────────────────
 function setIdx(i) {
   if (!data) return;
@@ -819,7 +950,7 @@ async function load() {
       if (!data) $('#state').textContent = `読み込み中… ${Math.round(got / 1024)} KB`;
     }
     if (p !== park || d !== date) return;
-    const next = build(parseCSV(await new Blob(chunks).text()));
+    const next = build(parseCSV(await new Blob(chunks).text()), p.tz, d === ymd(p.tz));
     if (!next) throw new Error('この日の記録は空です');
     const sameDay = data && data.key === p.key + d;
     data = next; data.key = p.key + d;
@@ -839,14 +970,14 @@ function selectPark(key) {
   stop();
   park = p; store.park = p.key; save();
   date = ymd(p.tz); follow = true; data = null; live = true;
-  const di = $('#date'); di.max = date; di.value = date;
+  closeCal(); renderDateBtn();
   renderTabs(); renderPhotos(); renderHero(); renderDay(); $('#board').innerHTML = ''; nodes.clear();
   showView(); loadMap(); load();
 }
 
 // 初めて開いたときは、現地が8〜22時のパークを東から探して出す
 function defaultPark() {
-  const p = PARKS.find(p => { const h = parseInt(fmt(p.tz, {hour:'numeric'}).format(Date.now()), 10); return h >= 8 && h < 22; });
+  const p = PARKS.find(p => { const h = hourOf(p.tz, Date.now()); return h >= 8 && h < 22; });
   return (p || PARKS[0]).key;
 }
 
@@ -856,14 +987,17 @@ $('#play').addEventListener('click', play);
 $('#slider').addEventListener('input', e => { stop(); setIdx(+e.target.value); });
 $('#goLive').addEventListener('click', () => {
   stop();
-  if (!follow) { date = ymd(park.tz); follow = true; $('#date').value = date; data = null; return load(); }
+  if (!follow) return pickDate(ymd(park.tz));
   if (data) setIdx(data.snaps.length - 1);
 });
-$('#date').addEventListener('change', e => {
-  if (!e.target.value) return;
-  stop(); date = e.target.value; follow = date === ymd(park.tz); data = null; live = follow;
-  $('#board').innerHTML = ''; nodes.clear(); load();
+$('#dateBtn').addEventListener('click', () => $('#calPop').hidden ? openCal() : closeCal());
+$('#calPop').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  if (b.dataset.m) { calMonth = shiftMonth(calMonth, +b.dataset.m); renderCal(); $(`#calPop [data-m="${b.dataset.m}"]`)?.focus(); return; }
+  closeCal(true); pickDate(b.dataset.d);
 });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.cal')) closeCal(); });
 const setSort = s => { sort = s; store.sort = s; save(); $('#byLand').setAttribute('aria-pressed', s === 'land'); $('#byWait').setAttribute('aria-pressed', s === 'wait'); renderBoard(); };
 $('#byLand').addEventListener('click', () => setSort('land'));
 $('#byWait').addEventListener('click', () => setSort('wait'));
@@ -879,7 +1013,7 @@ const seek = e => {
 chart.addEventListener('pointerdown', e => { chart.setPointerCapture(e.pointerId); seek(e); });
 chart.addEventListener('pointermove', e => { if (e.buttons) seek(e); });
 document.addEventListener('keydown', e => {
-  if (!data || /input|select|textarea/i.test(e.target.tagName)) return;
+  if (!data || /input|select|textarea/i.test(e.target.tagName) || e.target.closest?.('.calpop')) return;
   if (e.key === 'ArrowLeft') { stop(); setIdx(idx - 1); }
   if (e.key === 'ArrowRight') { stop(); setIdx(idx + 1); }
 });
@@ -934,12 +1068,15 @@ mapEl.addEventListener('wheel', e => {
   zoomAt(e.clientX - box.left, e.clientY - box.top, Math.exp(-e.deltaY / 200));
 }, {passive: false});
 addEventListener('resize', () => fitMap(false));
-addEventListener('keydown', e => { if (e.key === 'Escape' && selected) select(null); });
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('#calPop').hidden) closeCal(true); else if (selected) select(null);
+});
 
 setInterval(() => {
   tickTabs();
   if (live) renderHero();
-  if (follow && date !== ymd(park.tz)) { date = ymd(park.tz); $('#date').max = date; $('#date').value = date; data = null; load(); return; }
+  if (follow && date !== ymd(park.tz)) { date = ymd(park.tz); renderDateBtn(); data = null; load(); return; }
   if (follow && !loading && Date.now() - loadedAt > REFRESH_MS) load();
 }, 1000);
 
