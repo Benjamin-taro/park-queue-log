@@ -71,7 +71,9 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .dayhead p{margin:0;color:var(--mute);font-size:14px}
 .chart{position:relative;height:120px;margin-top:10px;background:var(--card);border-radius:16px;touch-action:pan-y;cursor:pointer;padding:10px 0 24px}
 .chart svg{position:relative;width:100%;height:100%;display:block;overflow:visible}
-#opband{position:absolute;top:6px;bottom:20px;background:color-mix(in srgb,var(--acc) 9%,transparent);border-inline:1px solid color-mix(in srgb,var(--acc) 30%,transparent);pointer-events:none}
+#bands{position:absolute;top:6px;bottom:20px;left:0;right:0;pointer-events:none}
+#bands i{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--acc) 9%,transparent);border-inline:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}
+#bands i.x{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--acc) 14%,transparent) 0 3px,transparent 3px 7px);border-inline-style:dashed}
 #avgPath{fill:none;stroke:var(--acc);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 #openPath{fill:none;stroke:var(--mute);stroke-width:1.2;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 #cmark{position:absolute;top:6px;bottom:20px;width:2px;background:var(--ink);transform:translateX(-1px);pointer-events:none}
@@ -82,6 +84,8 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .legend i{display:inline-block;width:18px;height:0;border-top:3px solid var(--acc);vertical-align:middle;margin-right:6px}
 .legend i.o{border-top:2px dashed var(--mute)}
 .legend i.b{height:12px;border:0;border-radius:3px;background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.legend i.b.x{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--acc) 30%,transparent) 0 2px,transparent 2px 5px)}
+.legend .tpw{margin-left:auto;color:inherit}
 
 /* 操作バー */
 .ctl{position:sticky;top:0;z-index:5;background:var(--bg);padding-block:10px;border-bottom:1px solid var(--line)}
@@ -265,11 +269,11 @@ footer li{margin:4px 0}
 <section class="day band" aria-label="一日の流れ"><div class="wrap">
   <div class="dayhead"><h2>この日の流れ</h2><p id="range"></p></div>
   <div class="chart" id="chart" role="img" aria-label="この日の平均待ち時間の推移。クリックかドラッグでその時刻に移動">
-    <i id="opband"></i>
+    <div id="bands"></div>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path id="openPath"/><path id="avgPath"/></svg>
     <i id="cmark"></i><div id="ticks"></div>
   </div>
-  <p class="legend"><span><i></i>平均待ち（営業中のアトラクション）</span><span><i class="o"></i>営業中の数</span><span><i class="b"></i>営業していた時間</span></p>
+  <p class="legend"><span><i></i>平均待ち（営業中のアトラクション）</span><span><i class="o"></i>営業中の数</span><span><i class="b"></i><span id="lgBand">営業時間</span></span><span id="lgExtra" hidden><i class="b x"></i>早い入園・別チケットの営業</span><a class="tpw" href="https://themeparks.wiki/" rel="noopener">営業時間の予定: Powered by ThemeParks.wiki</a></p>
 </div></section>
 
 <div class="ctl band"><div class="wrap">
@@ -318,7 +322,8 @@ footer li{margin:4px 0}
     <li>表示待ち時間（分）です。Queue-Times.com から5分おきに取った記録を、GitHub の <a id="repoLink" href="#">park-queue-log</a> から読み込み、開いている間も5分ごとに読み直します。</li>
     <li>休止中のアトラクションは記録上 0分 なので「休止」と出しています。シングルライダーは別の列として並べ、平均といちばん長い待ちの計算からは外しています。</li>
     <li>「値の更新」は、その値が Queue-Times 側で最後に更新された時刻です。30分以上前のときだけ出します。</li>
-    <li>「この日の流れ」の営業時間は、記録から割り出したものです（アトラクションの3割以上が「営業中」の時間）。公式の開園・閉園より少し遅れて出ます。</li>
+    <li>「この日の流れ」の営業時間の予定は、<a href="https://themeparks.wiki/" rel="noopener">ThemeParks.wiki</a> から開くたびに読み込んでいます（Powered by ThemeParks.wiki）。予定はパークの発表をそのまま写したものとは限りません。</li>
+    <li>「記録では」の時間は、アトラクションの3割以上が「営業中」だった時間です。予定より少し遅れて出ます。予定が読めないときは、こちらを営業時間として使います。</li>
     <li id="photoCredits"></li>
     <li>園内マップは <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap contributors</a> の地図データ（ODbL）から描いています。ピンの位置はおおよそです。</li>
     <li>ピンを押したときのアトラクションの写真は、Wikimedia Commons の自由ライセンスの写真を、Wikimedia から直接読み込み、枠に合わせて切り取って出しています。撮影者とライセンスは写真の右下に出しています。アトラクションそのものの写真がないときは代わりにエリアの写真を出すことがあり、そのときは写真の左上にエリア名を出しています。</li>
@@ -330,20 +335,21 @@ footer li{margin:4px 0}
 // ── 設定 ─────────────────────────────────────────────
 const OWNER = 'Benjamin-taro', REPO = 'park-queue-log', BRANCH = 'main';
 const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/data/`;
-// 東の都市から順に並べる。tab はタブに出す短い名前。map は園内マップ（map/<key>.svg）があるパーク
+// 東の都市から順に並べる。tab はタブに出す短い名前。map は園内マップ（map/<key>.svg）があるパーク。
+// tpw は ThemeParks.wiki でのパークの id（営業時間の予定を読むのに使う）
 const PARKS = [
-  {key:'tdl', folder:'tokyo-disneyland', name:'東京ディズニーランド', tab:'ディズニーランド', city:'東京', tz:'Asia/Tokyo', lat:35.6348, lon:139.8793, map:true},
-  {key:'tds', folder:'tokyo-disneysea', name:'東京ディズニーシー', tab:'ディズニーシー', city:'東京', tz:'Asia/Tokyo', lat:35.6271, lon:139.8891, map:true},
-  {key:'shanghai', folder:'shanghai-disneyland', name:'上海ディズニーランド', tab:'ディズニーランド', city:'上海', tz:'Asia/Shanghai', lat:31.1440, lon:121.6570, map:true},
-  {key:'hongkong', folder:'hong-kong-disneyland', name:'香港ディズニーランド', tab:'ディズニーランド', city:'香港', tz:'Asia/Hong_Kong', lat:22.3130, lon:114.0413, map:true},
-  {key:'paris-park', folder:'paris-disneyland-park', name:'ディズニーランド・パーク', tab:'ディズニーランド・パーク', city:'パリ', tz:'Europe/Paris', lat:48.8722, lon:2.7758, map:true},
-  {key:'paris-adventure', folder:'paris-adventure-world', name:'ディズニー・アドベンチャー・ワールド', tab:'アドベンチャー・ワールド', city:'パリ', tz:'Europe/Paris', lat:48.8673, lon:2.7790, map:true},
-  {key:'mk', folder:'orlando-magic-kingdom', name:'マジックキングダム', tab:'マジックキングダム', city:'オーランド', tz:'America/New_York', lat:28.4177, lon:-81.5812, map:true},
-  {key:'epcot', folder:'orlando-epcot', name:'エプコット', tab:'エプコット', city:'オーランド', tz:'America/New_York', lat:28.3747, lon:-81.5494, map:true},
-  {key:'hs', folder:'orlando-hollywood-studios', name:'ディズニー・ハリウッド・スタジオ', tab:'ハリウッド・スタジオ', city:'オーランド', tz:'America/New_York', lat:28.3575, lon:-81.5582, map:true},
-  {key:'ak', folder:'orlando-animal-kingdom', name:'ディズニー・アニマルキングダム', tab:'アニマルキングダム', city:'オーランド', tz:'America/New_York', lat:28.3553, lon:-81.5901, map:true},
-  {key:'dl', folder:'anaheim-disneyland', name:'ディズニーランド', tab:'ディズニーランド', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8121, lon:-117.9190, map:true},
-  {key:'dca', folder:'anaheim-california-adventure', name:'ディズニー・カリフォルニア・アドベンチャー', tab:'カリフォルニア・アドベンチャー', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8061, lon:-117.9209, map:true},
+  {key:'tdl', folder:'tokyo-disneyland', tpw:'3cc919f1-d16d-43e0-8c3f-1dd269bd1a42', name:'東京ディズニーランド', tab:'ディズニーランド', city:'東京', tz:'Asia/Tokyo', lat:35.6348, lon:139.8793, map:true},
+  {key:'tds', folder:'tokyo-disneysea', tpw:'67b290d5-3478-4f23-b601-2f8fb71ba803', name:'東京ディズニーシー', tab:'ディズニーシー', city:'東京', tz:'Asia/Tokyo', lat:35.6271, lon:139.8891, map:true},
+  {key:'shanghai', folder:'shanghai-disneyland', tpw:'ddc4357c-c148-4b36-9888-07894fe75e83', name:'上海ディズニーランド', tab:'ディズニーランド', city:'上海', tz:'Asia/Shanghai', lat:31.1440, lon:121.6570, map:true},
+  {key:'hongkong', folder:'hong-kong-disneyland', tpw:'bd0eb47b-2f02-4d4d-90fa-cb3a68988e3b', name:'香港ディズニーランド', tab:'ディズニーランド', city:'香港', tz:'Asia/Hong_Kong', lat:22.3130, lon:114.0413, map:true},
+  {key:'paris-park', folder:'paris-disneyland-park', tpw:'dae968d5-630d-4719-8b06-3d107e944401', name:'ディズニーランド・パーク', tab:'ディズニーランド・パーク', city:'パリ', tz:'Europe/Paris', lat:48.8722, lon:2.7758, map:true},
+  {key:'paris-adventure', folder:'paris-adventure-world', tpw:'ca888437-ebb4-4d50-aed2-d227f7096968', name:'ディズニー・アドベンチャー・ワールド', tab:'アドベンチャー・ワールド', city:'パリ', tz:'Europe/Paris', lat:48.8673, lon:2.7790, map:true},
+  {key:'mk', folder:'orlando-magic-kingdom', tpw:'75ea578a-adc8-4116-a54d-dccb60765ef9', name:'マジックキングダム', tab:'マジックキングダム', city:'オーランド', tz:'America/New_York', lat:28.4177, lon:-81.5812, map:true},
+  {key:'epcot', folder:'orlando-epcot', tpw:'47f90d2c-e191-4239-a466-5892ef59a88b', name:'エプコット', tab:'エプコット', city:'オーランド', tz:'America/New_York', lat:28.3747, lon:-81.5494, map:true},
+  {key:'hs', folder:'orlando-hollywood-studios', tpw:'288747d1-8b4f-4a64-867e-ea7c9b27bad8', name:'ディズニー・ハリウッド・スタジオ', tab:'ハリウッド・スタジオ', city:'オーランド', tz:'America/New_York', lat:28.3575, lon:-81.5582, map:true},
+  {key:'ak', folder:'orlando-animal-kingdom', tpw:'1c84a229-8862-4648-9c71-378ddd2c7693', name:'ディズニー・アニマルキングダム', tab:'アニマルキングダム', city:'オーランド', tz:'America/New_York', lat:28.3553, lon:-81.5901, map:true},
+  {key:'dl', folder:'anaheim-disneyland', tpw:'7340550b-c14d-4def-80bb-acdb51d49a66', name:'ディズニーランド', tab:'ディズニーランド', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8121, lon:-117.9190, map:true},
+  {key:'dca', folder:'anaheim-california-adventure', tpw:'832fcd51-ea19-4e77-85c7-75d5843b127c', name:'ディズニー・カリフォルニア・アドベンチャー', tab:'カリフォルニア・アドベンチャー', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8061, lon:-117.9209, map:true},
 ];
 const REFRESH_MS = 5 * 60e3;
 
@@ -470,7 +476,21 @@ function hoursOf(snaps, tz) {
 }
 const MARGIN_MS = 30 * 6e4;  // 一日の流れは、営業時間の前後30分まで出す
 
-function build(rows, tz, today) {
+// 営業時間の予定は ThemeParks.wiki の月ごとの予定を、ブラウザから直接読む（過去の月も読める）。
+// 利用条件でデータを公開の場所に写して置けないので、リポジトリには保存しない
+const SCHED_TYPES = ['OPERATING', 'EXTRA_HOURS', 'TICKETED_EVENT', 'CLOSED'];
+const schedCache = new Map();
+function scheduleOf(p, d) {
+  const k = p.tpw + d.slice(0, 7);
+  if (!schedCache.has(k)) schedCache.set(k,
+    fetch(`https://api.themeparks.wiki/v1/entity/${p.tpw}/schedule/${d.slice(0, 4)}/${d.slice(5, 7)}`, {signal: AbortSignal.timeout(6000)})
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(r.status))).then(j => j.schedule)
+      .catch(() => { schedCache.delete(k); return null; }));  // 失敗したら、次に読み直すときにもう一度取りに行く
+  return schedCache.get(k).then(list => (list || []).filter(x => x.date === d && SCHED_TYPES.includes(x.type))
+    .map(x => ({type: x.type, desc: x.description || '', from: Date.parse(x.openingTime), to: Date.parse(x.closingTime)})));
+}
+
+function build(rows, tz, today, plan = []) {
   const head = rows.shift() || [], c = Object.fromEntries(head.map((k, i) => [k, i]));
   const bySnap = new Map(), rides = new Map();
   for (const r of rows) {
@@ -489,9 +509,12 @@ function build(rows, tz, today) {
     s.total = main.length; s.open = open.length;
     s.avg = open.length ? open.reduce((a, x) => a + x.wait, 0) / open.length : null;
   }
-  // 営業時間がわかれば、その前後30分だけにする。今日の分は、閉園後も最新の記録まで残す
+  // 予定と記録の営業時間を合わせた前後30分だけにする。今日の分は、閉園後も最新の記録まで残す
   const hours = hoursOf(all, tz);
-  const snaps = hours ? all.filter(s => s.ms >= hours.from - MARGIN_MS && (today || s.ms <= hours.to + MARGIN_MS)) : all;
+  const spans = [...plan.filter(x => x.type !== 'CLOSED'), ...(hours ? [hours] : [])];
+  const lo = Math.min(...spans.map(x => x.from)) - MARGIN_MS, hi = Math.max(...spans.map(x => x.to)) + MARGIN_MS;
+  let snaps = spans.length ? all.filter(s => s.ms >= lo && (today || s.ms <= hi)) : all;
+  if (!snaps.length) snaps = all;  // 今日の開園前など、切ると何も残らないとき
   if (hours) {
     hours.started = hours.from === all[0].ms;                 // 記録を始めたときにはもう開いていた
     if (hours.to === all.at(-1).ms) {
@@ -508,7 +531,7 @@ function build(rows, tz, today) {
   const t0 = snaps[0].ms, span = Math.max(snaps.at(-1).ms - t0, 1);
   const xs = snaps.map(s => snaps.length > 1 ? (s.ms - t0) / span * 100 : 50);
   const at = ms => snaps.length > 1 ? clamp((ms - t0) / span * 100, 0, 100) : 50;
-  return {snaps, rides: [...rides.values()], byId: rides, xs, maxW, maxAvg, total, hours, at};
+  return {snaps, rides: [...rides.values()], byId: rides, xs, maxW, maxAvg, total, hours, plan, at};
 }
 
 function linePath(vals, xs, max, h, pad = 2) {
@@ -631,11 +654,18 @@ function renderHero() {
   $('#sMaxName').textContent = best ? best.r.name : '';
 }
 
+const PLAN_LABEL = {'Early Entry': 'アーリーエントリー', 'Extra Magic Hours': 'エクストラ・マジック・アワー', 'Extended Evening': 'エクステンデッド・イブニング', 'Special Ticketed Event': '別チケットのイベント'};
+// 予定の時刻。日付をまたぐ閉園は「24:00」「翌01:00」と書く
+const planTime = ms => { const t = hm(park.tz, ms); return ymd(park.tz, ms) === date ? t : t === '00:00' ? '24:00' : '翌' + t; };
 function renderDay() {
   const ticks = $('#ticks');
-  const band = $('#opband'), hrs = data?.hours;
-  band.hidden = !hrs;
-  if (hrs) { const a = data.at(hrs.from), b = hrs.ongoing ? 100 : data.at(hrs.to); band.style.left = a + '%'; band.style.width = Math.max(b - a, 0.5) + '%'; }
+  // 帯は予定の営業時間。予定がないときは記録から割り出した時間
+  const hrs = data?.hours, plan = (data?.plan || []).filter(x => x.type !== 'CLOSED');
+  const shown = (plan.length ? plan : hrs ? [{type: 'OPERATING', from: hrs.from, to: hrs.ongoing ? Infinity : hrs.to}] : [])
+    .filter(x => x.to > data.snaps[0].ms && x.from < data.snaps.at(-1).ms);  // グラフの範囲にかからない時間帯は出さない
+  $('#bands').innerHTML = shown.map(x => { const a = data.at(x.from), b = data.at(x.to); return `<i class="${x.type === 'OPERATING' ? '' : 'x'}" style="left:${a}%;width:${Math.max(b - a, 0.3)}%"></i>`; }).join('');
+  $('#lgBand').textContent = plan.length ? '営業時間（予定）' : hrs ? '営業していた時間（記録から）' : '営業時間';
+  $('#lgExtra').hidden = !shown.some(x => x.type !== 'OPERATING');
   if (!data) { $('#avgPath').setAttribute('d', ''); $('#openPath').setAttribute('d', ''); ticks.innerHTML = ''; $('#range').textContent = ''; return; }
   const {snaps, xs} = data;
   $('#avgPath').setAttribute('d', linePath(snaps.map(s => s.avg), xs, data.maxAvg * 1.1, 100, 4));
@@ -646,15 +676,17 @@ function renderDay() {
   else if (marks.length > 7) marks = marks.filter(([, h]) => h % 2 === 0);
   ticks.innerHTML = marks.map(([x, h]) => `<span style="left:${x}%">${h}時</span>`).join('');
   // 営業時間は記録から割り出したものなので「ごろ」を付ける（東京では公式の時刻より5〜10分遅れて「営業中」になった）
-  const city = `${park.city}時間`;
-  let span;
-  if (!hrs) span = `${hm(park.tz, snaps[0].ms)}〜${hm(park.tz, snaps.at(-1).ms)}（${city}）`
-    + (snaps.some(s => s.open) ? '' : date === ymd(park.tz) ? '・この日の営業はまだ始まっていません' : '・営業の記録はありません');
-  else {
+  const city = `${park.city}時間`, parts = [], ops = data.plan.filter(x => x.type === 'OPERATING');
+  if (ops.length) parts.push(`営業 ${ops.map(x => `${planTime(x.from)}〜${planTime(x.to)}`).join('、')}（予定、${city}）`);
+  else if (data.plan.some(x => x.type === 'CLOSED')) parts.push('休園（予定）');
+  for (const x of data.plan) if (x.type === 'EXTRA_HOURS' || x.type === 'TICKETED_EVENT') parts.push(`${PLAN_LABEL[x.desc] || x.desc || '特別な営業'} ${planTime(x.from)}〜${planTime(x.to)}`);
+  if (hrs) {
     const from = hm(park.tz, hrs.from) + (hrs.started ? '（記録の開始）' : '');
-    span = (hrs.ongoing ? `${from}${hrs.started ? '' : 'ごろ'}から営業中` : `営業 ${from}〜${hrs.late ? '翌日' : hm(park.tz, hrs.to) + 'ごろ'}`) + `（${city}、記録から）`;
-  }
-  $('#range').textContent = `${span}・記録 ${snaps.length} 回${snaps.length < 2 ? '（記録がたまると線が出ます）' : ''}`;
+    const rec = hrs.ongoing ? `${from}${hrs.started ? '' : 'ごろ'}から営業中` : `${from}〜${hrs.late ? '翌日' : hm(park.tz, hrs.to) + 'ごろ'}`;
+    parts.push(ops.length ? `記録では ${rec}` : `${hrs.ongoing ? '' : '営業 '}${rec}（${city}、記録から）`);
+  } else if (!parts.length) parts.push(`${hm(park.tz, snaps[0].ms)}〜${hm(park.tz, snaps.at(-1).ms)}（${city}）`
+    + (snaps.some(s => s.open) ? '' : date === ymd(park.tz) ? '・この日の営業はまだ始まっていません' : '・営業の記録はありません'));
+  $('#range').textContent = `${parts.join('・')}・記録 ${snaps.length} 回${snaps.length < 2 ? '（記録がたまると線が出ます）' : ''}`;
   const sl = $('#slider'); sl.max = snaps.length - 1;
 }
 
@@ -935,7 +967,7 @@ function play() {
 }
 
 async function load() {
-  const p = park, d = date;
+  const p = park, d = date, planP = scheduleOf(p, d);  // 予定は記録と並べて読む
   loading = true; loadedAt = Date.now();
   const keepMs = data && !live ? data.snaps[idx].ms : null;
   if (!data) $('#state').textContent = '読み込み中…';
@@ -950,7 +982,9 @@ async function load() {
       if (!data) $('#state').textContent = `読み込み中… ${Math.round(got / 1024)} KB`;
     }
     if (p !== park || d !== date) return;
-    const next = build(parseCSV(await new Blob(chunks).text()), p.tz, d === ymd(p.tz));
+    const plan = await planP;
+    if (p !== park || d !== date) return;
+    const next = build(parseCSV(await new Blob(chunks).text()), p.tz, d === ymd(p.tz), plan);
     if (!next) throw new Error('この日の記録は空です');
     const sameDay = data && data.key === p.key + d;
     data = next; data.key = p.key + d;
