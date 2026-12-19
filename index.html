@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>パーク待ち時間ボード</title>
-<meta name="claude:search" content="テーマパークの表示待ち時間を、パーク現地の時刻と空の色といっしょに見るボード。パークを切り替え、その日の記録をタイムラインで再生できる。アトラクションごとに待ち時間の数字と一日の推移の小さなグラフが並ぶ、公式アプリの待ち時間一覧に似た画面。園内マップの上に待ち時間のピンを並べ、押すと詳しく出る表示もある。">
+<meta name="claude:search" content="テーマパークの表示待ち時間を、パーク現地の時刻と空の色といっしょに見るボード。パークを切り替え、その日の記録をタイムラインで再生できる。アトラクションごとに待ち時間の数字と一日の推移の小さなグラフが並ぶ、公式アプリの待ち時間一覧に似た画面。園内マップの上に待ち時間のピンを並べ、押すと詳しく出る表示もある。園内を立体のジオラマにし、待ち時間を柱の高さで、混み具合を行列と歩く人で見せる 3D の表示もある。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<!-- 3D の園内（board3d.js）が使う three.js。「3D」を押したときだけ読み込まれる -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f6f6f2,#0c1220);--card:light-dark(#ffffff,#172038);--ink:light-dark(#151b2c,#eef1f8);--mute:light-dark(#5b6377,#a4acc2);--line:light-dark(#e3e3dc,#28314d);--acc:#ff4f6d;--top:#0f1730;
 --w1:light-dark(#0b9580,#2fd0b3);--w2:light-dark(#c98a00,#ffc23d);--w3:light-dark(#e2501f,#ff7a4f);--w4:light-dark(#c01d68,#ff5e9f)}
@@ -95,6 +97,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .btn.hot{background:var(--acc);border-color:var(--acc);color:#fff}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 #slider{flex:1 1 140px;accent-color:var(--acc);min-height:44px}
+#speed{padding:0 10px;font-variant-numeric:tabular-nums}
 #when{font-weight:800;font-variant-numeric:tabular-nums;min-width:4.2em}
 /* カレンダー */
 .cal{position:relative}
@@ -149,7 +152,8 @@ main{padding-block:16px 40px}
 .seg{display:flex}
 .seg .btn{border-radius:0}
 .seg .btn:first-child{border-radius:12px 0 0 12px}
-.seg .btn:last-child{border-radius:0 12px 12px 0;margin-left:-1px}
+.seg .btn:last-child{border-radius:0 12px 12px 0}
+.seg .btn+.btn{margin-left:-1px}
 .map{position:relative;margin-top:14px;height:clamp(360px,62vh,760px);border-radius:18px;overflow:hidden;background:light-dark(#d7e9cf,#101c17);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .map.drag{cursor:grabbing}
 #mapIn{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -199,6 +203,25 @@ main{padding-block:16px 40px}
 .unplaced:empty{display:none}
 .chip{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 @media(prefers-reduced-motion:reduce){#mapIn{transition:none}}
+/* 3D の園内（board3d.js が中身を作る）。ピンは 2D と同じ見た目で、柱の上に出す */
+#map3d{position:absolute;inset:0;z-index:0;display:none}  /* z-index: 柱の上の数字が、詳しい表示（.sheet）より前に出ないように */
+.map.is3d{background:#18234a}
+.map.is3d #map3d{display:block}
+.map.is3d #mapIn{display:none}
+.map:not(.is3d) #spin3d{display:none}
+#map3d canvas{display:block}
+#map3d .labels{position:absolute;inset:0;pointer-events:none}
+.p3{--pc:light-dark(#8a90a0,#59607a);pointer-events:auto;display:flex;align-items:center;gap:5px;height:26px;min-width:32px;padding:0 7px;margin:0;border:2px solid light-dark(#fff,#0c1220);border-radius:9px;background:var(--pc);color:light-dark(#fff,#0c1220);font-weight:800;font-size:15px;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.p3::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--pc)}
+.p3 b{flex:1;text-align:center}
+.p3 .nm{display:none;font-size:12px;font-weight:700}
+.p3.l1{--pc:var(--w1)}.p3.l2{--pc:var(--w2)}.p3.l3{--pc:var(--w3)}.p3.l4{--pc:var(--w4)}
+.p3.off{font-size:11px;height:22px;opacity:.85}
+.p3.sel{outline:3px solid var(--acc);outline-offset:1px}
+.p3.sel .nm{display:inline}
+.p3[hidden]{display:none}
+.msg3{position:absolute;inset:0;margin:0;display:grid;place-items:center;color:#fff;font-weight:800;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.msg3[hidden]{display:none}
 
 footer{background:var(--top);color:#cfd5e6;padding-block:24px 32px;font-size:14px}
 footer ul{margin:0;padding-left:1.2em;max-width:70ch}
@@ -278,6 +301,9 @@ footer li{margin:4px 0}
 
 <div class="ctl band"><div class="wrap">
   <button class="btn" id="play" type="button">再生</button>
+  <select class="btn" id="speed" aria-label="再生の速さ">
+    <option value="0.5">×0.5</option><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option>
+  </select>
   <input type="range" id="slider" min="0" max="0" value="0" aria-label="表示する時刻">
   <span id="when">--:--</span>
   <button class="btn hot" id="goLive" type="button" hidden>LIVE に戻る</button>
@@ -287,6 +313,7 @@ footer li{margin:4px 0}
   <div class="opts">
     <div class="seg" role="group" aria-label="表示の切り替え">
       <button class="btn" id="vMap" type="button" aria-pressed="true">マップ</button>
+      <button class="btn" id="v3d" type="button" aria-pressed="false">3D</button>
       <button class="btn" id="vList" type="button" aria-pressed="false">リスト</button>
     </div>
     <span class="opts" id="sorts">
@@ -303,15 +330,18 @@ footer li{margin:4px 0}
   <section id="mapView" aria-label="園内マップ">
     <div class="map" id="map">
       <div id="mapIn"></div>
+      <div id="map3d"></div>
       <div class="mapctl">
         <button class="btn" id="zoomIn" type="button" aria-label="拡大">＋</button>
         <button class="btn" id="zoomOut" type="button" aria-label="縮小">－</button>
         <button class="btn all" id="zoomAll" type="button">全体</button>
+        <button class="btn all" id="spin3d" type="button" aria-pressed="false">回す</button>
       </div>
       <div class="sheet" id="sheet" hidden></div>
       <p class="osm"><a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap</a></p>
     </div>
-    <p class="maphint">ピンを押すとくわしく出ます。ドラッグで移動、＋－ か2本指（パソコンは Ctrl／⌘＋スクロール）で拡大できます。</p>
+    <p class="maphint" id="hint2d">ピンを押すとくわしく出ます。ドラッグで移動、＋－ か2本指（パソコンは Ctrl／⌘＋スクロール）で拡大できます。</p>
+    <p class="maphint" id="hint3d" hidden>柱の高さが待ち時間です。行列に並ぶ人は柱と同じ色で、待ちが長いほど列が長く伸びます。歩いている人は、パーク全体の平均待ちが長いほど増え、混んでいるアトラクションのまわりに集まります（どちらも待ち時間から割り出した目安です）。柱を押すとくわしく出ます。ドラッグで移動、右ドラッグか Shift＋ドラッグ（スマホは2本指）で回転、＋－ か2本指（パソコンは Ctrl／⌘＋スクロール）で拡大できます。</p>
     <p class="unplaced" id="unplaced"></p>
   </section>
   <div id="board"></div>
@@ -326,6 +356,7 @@ footer li{margin:4px 0}
     <li>「記録では」の時間は、アトラクションの3割以上が「営業中」だった時間です。予定より少し遅れて出ます。予定が読めないときは、こちらを営業時間として使います。</li>
     <li id="photoCredits"></li>
     <li>園内マップは <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap contributors</a> の地図データ（ODbL）から描いています。ピンの位置はおおよそです。</li>
+    <li>3D の園内は、園内マップの形を立ち上げたものです。建物の高さ、コースターの線路の起伏、人の動きは見た目のための作りものです。並んでいる人と歩いている人の数は、その時刻の待ち時間から決めています（実際の人数ではありません）。空の色と影の向きは、パーク現地の太陽の位置に合わせています。</li>
     <li>ピンを押したときのアトラクションの写真は、Wikimedia Commons の自由ライセンスの写真を、Wikimedia から直接読み込み、枠に合わせて切り取って出しています。撮影者とライセンスは写真の右下に出しています。アトラクションそのものの写真がないときは代わりにエリアの写真を出すことがあり、そのときは写真の左上にエリア名を出しています。</li>
   </ul>
 </div></footer>
@@ -336,20 +367,21 @@ footer li{margin:4px 0}
 const OWNER = 'Benjamin-taro', REPO = 'park-queue-log', BRANCH = 'main';
 const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/data/`;
 // 東の都市から順に並べる。tab はタブに出す短い名前。map は園内マップ（map/<key>.svg）があるパーク。
-// tpw は ThemeParks.wiki でのパークの id（営業時間の予定を読むのに使う）
+// tpw は ThemeParks.wiki でのパークの id（営業時間の予定を読むのに使う）。
+// rot は tools/make_maps.py で地図を回した角度（3D の影を現地の太陽の向きに合わせるのに使う）
 const PARKS = [
-  {key:'tdl', folder:'tokyo-disneyland', tpw:'3cc919f1-d16d-43e0-8c3f-1dd269bd1a42', name:'東京ディズニーランド', tab:'ディズニーランド', city:'東京', tz:'Asia/Tokyo', lat:35.6348, lon:139.8793, map:true},
-  {key:'tds', folder:'tokyo-disneysea', tpw:'67b290d5-3478-4f23-b601-2f8fb71ba803', name:'東京ディズニーシー', tab:'ディズニーシー', city:'東京', tz:'Asia/Tokyo', lat:35.6271, lon:139.8891, map:true},
-  {key:'shanghai', folder:'shanghai-disneyland', tpw:'ddc4357c-c148-4b36-9888-07894fe75e83', name:'上海ディズニーランド', tab:'ディズニーランド', city:'上海', tz:'Asia/Shanghai', lat:31.1440, lon:121.6570, map:true},
-  {key:'hongkong', folder:'hong-kong-disneyland', tpw:'bd0eb47b-2f02-4d4d-90fa-cb3a68988e3b', name:'香港ディズニーランド', tab:'ディズニーランド', city:'香港', tz:'Asia/Hong_Kong', lat:22.3130, lon:114.0413, map:true},
-  {key:'paris-park', folder:'paris-disneyland-park', tpw:'dae968d5-630d-4719-8b06-3d107e944401', name:'ディズニーランド・パーク', tab:'ディズニーランド・パーク', city:'パリ', tz:'Europe/Paris', lat:48.8722, lon:2.7758, map:true},
-  {key:'paris-adventure', folder:'paris-adventure-world', tpw:'ca888437-ebb4-4d50-aed2-d227f7096968', name:'ディズニー・アドベンチャー・ワールド', tab:'アドベンチャー・ワールド', city:'パリ', tz:'Europe/Paris', lat:48.8673, lon:2.7790, map:true},
-  {key:'mk', folder:'orlando-magic-kingdom', tpw:'75ea578a-adc8-4116-a54d-dccb60765ef9', name:'マジックキングダム', tab:'マジックキングダム', city:'オーランド', tz:'America/New_York', lat:28.4177, lon:-81.5812, map:true},
-  {key:'epcot', folder:'orlando-epcot', tpw:'47f90d2c-e191-4239-a466-5892ef59a88b', name:'エプコット', tab:'エプコット', city:'オーランド', tz:'America/New_York', lat:28.3747, lon:-81.5494, map:true},
-  {key:'hs', folder:'orlando-hollywood-studios', tpw:'288747d1-8b4f-4a64-867e-ea7c9b27bad8', name:'ディズニー・ハリウッド・スタジオ', tab:'ハリウッド・スタジオ', city:'オーランド', tz:'America/New_York', lat:28.3575, lon:-81.5582, map:true},
-  {key:'ak', folder:'orlando-animal-kingdom', tpw:'1c84a229-8862-4648-9c71-378ddd2c7693', name:'ディズニー・アニマルキングダム', tab:'アニマルキングダム', city:'オーランド', tz:'America/New_York', lat:28.3553, lon:-81.5901, map:true},
-  {key:'dl', folder:'anaheim-disneyland', tpw:'7340550b-c14d-4def-80bb-acdb51d49a66', name:'ディズニーランド', tab:'ディズニーランド', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8121, lon:-117.9190, map:true},
-  {key:'dca', folder:'anaheim-california-adventure', tpw:'832fcd51-ea19-4e77-85c7-75d5843b127c', name:'ディズニー・カリフォルニア・アドベンチャー', tab:'カリフォルニア・アドベンチャー', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8061, lon:-117.9209, map:true},
+  {key:'tdl', folder:'tokyo-disneyland', tpw:'3cc919f1-d16d-43e0-8c3f-1dd269bd1a42', name:'東京ディズニーランド', tab:'ディズニーランド', city:'東京', tz:'Asia/Tokyo', lat:35.6348, lon:139.8793, map:true, rot:-155},
+  {key:'tds', folder:'tokyo-disneysea', tpw:'67b290d5-3478-4f23-b601-2f8fb71ba803', name:'東京ディズニーシー', tab:'ディズニーシー', city:'東京', tz:'Asia/Tokyo', lat:35.6271, lon:139.8891, map:true, rot:-195},
+  {key:'shanghai', folder:'shanghai-disneyland', tpw:'ddc4357c-c148-4b36-9888-07894fe75e83', name:'上海ディズニーランド', tab:'ディズニーランド', city:'上海', tz:'Asia/Shanghai', lat:31.1440, lon:121.6570, map:true, rot:45},
+  {key:'hongkong', folder:'hong-kong-disneyland', tpw:'bd0eb47b-2f02-4d4d-90fa-cb3a68988e3b', name:'香港ディズニーランド', tab:'ディズニーランド', city:'香港', tz:'Asia/Hong_Kong', lat:22.3130, lon:114.0413, map:true, rot:100},
+  {key:'paris-park', folder:'paris-disneyland-park', tpw:'dae968d5-630d-4719-8b06-3d107e944401', name:'ディズニーランド・パーク', tab:'ディズニーランド・パーク', city:'パリ', tz:'Europe/Paris', lat:48.8722, lon:2.7758, map:true, rot:40},
+  {key:'paris-adventure', folder:'paris-adventure-world', tpw:'ca888437-ebb4-4d50-aed2-d227f7096968', name:'ディズニー・アドベンチャー・ワールド', tab:'アドベンチャー・ワールド', city:'パリ', tz:'Europe/Paris', lat:48.8673, lon:2.7790, map:true, rot:-232},
+  {key:'mk', folder:'orlando-magic-kingdom', tpw:'75ea578a-adc8-4116-a54d-dccb60765ef9', name:'マジックキングダム', tab:'マジックキングダム', city:'オーランド', tz:'America/New_York', lat:28.4177, lon:-81.5812, map:true, rot:0},
+  {key:'epcot', folder:'orlando-epcot', tpw:'47f90d2c-e191-4239-a466-5892ef59a88b', name:'エプコット', tab:'エプコット', city:'オーランド', tz:'America/New_York', lat:28.3747, lon:-81.5494, map:true, rot:180},
+  {key:'hs', folder:'orlando-hollywood-studios', tpw:'288747d1-8b4f-4a64-867e-ea7c9b27bad8', name:'ディズニー・ハリウッド・スタジオ', tab:'ハリウッド・スタジオ', city:'オーランド', tz:'America/New_York', lat:28.3575, lon:-81.5582, map:true, rot:160},
+  {key:'ak', folder:'orlando-animal-kingdom', tpw:'1c84a229-8862-4648-9c71-378ddd2c7693', name:'ディズニー・アニマルキングダム', tab:'アニマルキングダム', city:'オーランド', tz:'America/New_York', lat:28.3553, lon:-81.5901, map:true, rot:10},
+  {key:'dl', folder:'anaheim-disneyland', tpw:'7340550b-c14d-4def-80bb-acdb51d49a66', name:'ディズニーランド', tab:'ディズニーランド', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8121, lon:-117.9190, map:true, rot:0},
+  {key:'dca', folder:'anaheim-california-adventure', tpw:'832fcd51-ea19-4e77-85c7-75d5843b127c', name:'ディズニー・カリフォルニア・アドベンチャー', tab:'カリフォルニア・アドベンチャー', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8061, lon:-117.9209, map:true, rot:-170},
 ];
 const REFRESH_MS = 5 * 60e3;
 
@@ -440,7 +472,8 @@ const save = () => { try { localStorage.setItem('pql', JSON.stringify(store)); }
 // ── 状態 ─────────────────────────────────────────────
 let park, date, follow = true, data = null, idx = 0, live = true, loading = false, loadedAt = 0, timer = null;
 let sort = store.sort || 'land', hideClosed = !!store.hideClosed;
-let view = store.view === 'list' ? 'list' : 'map', selected = null;   // selected: 開いているピンの ride_id（空白区切り）
+let speed = [0.5, 1, 2, 4].includes(store.speed) ? store.speed : 1;  // 再生の速さ。×1 は記録1回分（5分）を0.32秒で進める
+let view = ['map', '3d', 'list'].includes(store.view) ? store.view : 'map', selected = null;   // selected: 開いているピンの ride_id（空白区切り）
 const nodes = new Map(), sheetNodes = [], pins = new Map();
 let ridePhotos = null;  // ride-photos.json。初めてピンを開いたときに読む
 const cam = {k: 1, x: 0, y: 0, w: 0, h: 0, fitted: false};           // 地図の拡大率と位置
@@ -760,6 +793,7 @@ function renderValues(animate = false) {
   $('#when').textContent = hm(park.tz, s.ms);
   $('#goLive').hidden = live;
   $('#goLive').textContent = follow ? 'LIVE に戻る' : '今日を見る';
+  sync3d();
 }
 
 function showMessage(text) {
@@ -769,6 +803,7 @@ function showMessage(text) {
   $('#when').textContent = '--:--';
   $('#goLive').hidden = follow;
   $('#goLive').textContent = '今日を見る';
+  sync3d();
 }
 
 // ── 園内マップ ───────────────────────────────────────
@@ -877,9 +912,41 @@ function setView(v) {
 function showView() {
   const hasMap = !!park?.map, v = hasMap ? view : 'list';
   $('#vMap').disabled = !hasMap; $('#noMap').hidden = hasMap;
-  $('#vMap').setAttribute('aria-pressed', v === 'map'); $('#vList').setAttribute('aria-pressed', v === 'list');
-  $('#mapView').hidden = v !== 'map'; $('#board').hidden = $('#sorts').hidden = v === 'map';
+  $('#v3d').disabled = !hasMap || no3d; $('#v3d').title = no3d ? 'この端末では 3D を表示できませんでした' : '';
+  $('#vMap').setAttribute('aria-pressed', v === 'map'); $('#v3d').setAttribute('aria-pressed', v === '3d'); $('#vList').setAttribute('aria-pressed', v === 'list');
+  $('#mapView').hidden = v === 'list'; $('#board').hidden = $('#sorts').hidden = v !== 'list';
+  mapEl.classList.toggle('is3d', v === '3d');
+  $('#hint2d').hidden = v === '3d'; $('#hint3d').hidden = v !== '3d';
+  b3?.setActive(v === '3d');
   if (v === 'map') fitMap();
+  if (v === '3d') open3d();
+}
+
+// ── 3D の園内 ────────────────────────────────────────
+// board3d.js（three.js を使う）は、初めて「3D」を押したときに読み込む。
+// パーク・記録・時刻・選んだアトラクションは 2D と共有し、変わるたびに sync3d で伝える
+let b3 = null, b3Load = null, no3d = false;  // no3d: WebGL が使えないなどで 3D を出せなかった
+async function open3d() {
+  if (!b3) {
+    try {
+      b3Load ||= import('./board3d.js').then(m => m.createBoard3D($('#map3d'), {
+        onPick: ids => select(ids ?? selected),   // 空いたところを押したら閉じる（select は同じものを渡すと閉じる）
+        onSpin: on => $('#spin3d').setAttribute('aria-pressed', on),
+      }));
+      b3 = await b3Load;
+    } catch {
+      no3d = true;
+      if (view === '3d') setView('map'); else showView();
+      return;
+    }
+  }
+  b3.setActive(view === '3d' && !!park?.map);
+  sync3d();
+}
+function sync3d() {
+  if (!b3 || view !== '3d' || !park?.map) return;
+  const s = data?.snaps[idx];
+  b3.update({park, data, idx, ms: live || !s ? Date.now() : s.ms, live, selected, hideClosed});
 }
 
 // ── カレンダー ───────────────────────────────────────
@@ -963,7 +1030,11 @@ function play() {
   if (!data) return;
   if (idx >= data.snaps.length - 1) setIdx(0);
   $('#play').textContent = '一時停止';
-  timer = setInterval(() => { if (idx >= data.snaps.length - 1) return stop(); setIdx(idx + 1); }, reduceMotion ? 900 : 320);
+  tick();
+}
+function tick() {
+  clearInterval(timer);
+  timer = setInterval(() => { if (idx >= data.snaps.length - 1) return stop(); setIdx(idx + 1); }, (reduceMotion ? 900 : 320) / speed);
 }
 
 async function load() {
@@ -1018,6 +1089,8 @@ function defaultPark() {
 // ── イベント ─────────────────────────────────────────
 $('#repoLink').href = `https://github.com/${OWNER}/${REPO}`;
 $('#play').addEventListener('click', play);
+$('#speed').value = speed;
+$('#speed').addEventListener('change', e => { speed = +e.target.value; store.speed = speed; save(); if (timer) tick(); });  // 再生中に変えたら、その場で速さを変える
 $('#slider').addEventListener('input', e => { stop(); setIdx(+e.target.value); });
 $('#goLive').addEventListener('click', () => {
   stop();
@@ -1054,11 +1127,14 @@ document.addEventListener('keydown', e => {
 addEventListener('hashchange', () => selectPark(location.hash.slice(1)));
 
 $('#vMap').addEventListener('click', () => setView('map'));
+$('#v3d').addEventListener('click', () => setView('3d'));
 $('#vList').addEventListener('click', () => setView('list'));
 const zoomCenter = f => zoomAt(mapEl.clientWidth / 2, mapEl.clientHeight / 2, f);
-$('#zoomIn').addEventListener('click', () => zoomCenter(1.6));
-$('#zoomOut').addEventListener('click', () => zoomCenter(1 / 1.6));
-$('#zoomAll').addEventListener('click', () => { cam.k = 1; applyCam(); });
+const is3d = () => mapEl.classList.contains('is3d');
+$('#zoomIn').addEventListener('click', () => is3d() ? b3?.zoom(1.6) : zoomCenter(1.6));
+$('#zoomOut').addEventListener('click', () => is3d() ? b3?.zoom(1 / 1.6) : zoomCenter(1 / 1.6));
+$('#zoomAll').addEventListener('click', () => { if (is3d()) return b3?.home(); cam.k = 1; applyCam(); });
+$('#spin3d').addEventListener('click', () => b3?.spin());
 $('#sheet').addEventListener('click', e => { if (e.target.closest('.x')) select(null); });
 $('#unplaced').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) select(c.dataset.ids); });
 // ピンはキーボードでも開けるようにする（マウスと指は下の pointerup で扱う）
@@ -1066,7 +1142,7 @@ mapIn.addEventListener('click', e => { const p = e.target.closest('.pin'); if (p
 // 地図はドラッグで動かし、2本指で拡大する。少ししか動いていなければ「押した」とみなす
 const touch = new Map(); let moved = 0, downPin = null;
 mapEl.addEventListener('pointerdown', e => {
-  if (e.target.closest('.mapctl, .sheet, .osm')) return;
+  if (is3d() || e.target.closest('.mapctl, .sheet, .osm')) return;
   if (!touch.size) { moved = 0; downPin = e.target.closest('.pin'); }
   mapEl.setPointerCapture(e.pointerId);
   touch.set(e.pointerId, [e.clientX, e.clientY]);
@@ -1096,7 +1172,7 @@ const lift = e => {
 mapEl.addEventListener('pointerup', lift);
 mapEl.addEventListener('pointercancel', lift);
 mapEl.addEventListener('wheel', e => {
-  if (!e.ctrlKey && !e.metaKey) return;  // ふつうのスクロールはページを動かす
+  if (is3d() || (!e.ctrlKey && !e.metaKey)) return;  // ふつうのスクロールはページを動かす。3D の拡大は board3d.js が扱う
   e.preventDefault();
   const box = mapEl.getBoundingClientRect();
   zoomAt(e.clientX - box.left, e.clientY - box.top, Math.exp(-e.deltaY / 200));
