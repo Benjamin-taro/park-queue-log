@@ -147,6 +147,83 @@
 <circle r="0" cx="5472" cy="3722" data-rides="13812"/>
 <circle r="0" cx="5063" cy="3775" data-rides="14943"/>
 </g>
+<g class="m-wc">
+<circle r="0" cx="1436" cy="2166" data-wc="changing wheelchair"/>
+<circle r="0" cx="1052" cy="2388" data-wc="wheelchair"/>
+<circle r="0" cx="1194" cy="2749" data-wc="changing wheelchair"/>
+<circle r="0" cx="1227" cy="1950" data-wc="wheelchair"/>
+<circle r="0" cx="518" cy="1526" data-wc="wheelchair"/>
+<circle r="0" cx="1061" cy="2691" data-wc=""/>
+<circle r="0" cx="1000" cy="1734" data-wc="changing"/>
+<circle r="0" cx="1231" cy="2130" data-wc=""/>
+<circle r="0" cx="807" cy="1849" data-wc=""/>
+<circle r="0" cx="797" cy="2818" data-wc="wheelchair"/>
+<circle r="0" cx="573" cy="2076" data-wc=""/>
+<circle r="0" cx="846" cy="2920" data-wc=""/>
+<circle r="0" cx="1086" cy="2657" data-wc=""/>
+<circle r="0" cx="1573" cy="1952" data-wc=""/>
+<circle r="0" cx="1259" cy="3114" data-wc=""/>
+<circle r="0" cx="1103" cy="1470" data-wc="changing"/>
+<circle r="0" cx="407" cy="1899" data-wc="wheelchair"/>
+<circle r="0" cx="632" cy="2316" data-wc="wheelchair"/>
+<circle r="0" cx="646" cy="1370" data-wc=""/>
+<circle r="0" cx="2989" cy="1206" data-wc=""/>
+<circle r="0" cx="3734" cy="1879" data-wc=""/>
+<circle r="0" cx="2698" cy="1393" data-wc=""/>
+<circle r="0" cx="2378" cy="2219" data-wc="wheelchair"/>
+<circle r="0" cx="2056" cy="1124" data-wc=""/>
+<circle r="0" cx="1913" cy="2053" data-wc=""/>
+<circle r="0" cx="2928" cy="2232" data-wc=""/>
+<circle r="0" cx="3536" cy="2211" data-wc="changing"/>
+<circle r="0" cx="3588" cy="1297" data-wc="changing"/>
+<circle r="0" cx="2984" cy="2185" data-wc=""/>
+<circle r="0" cx="3790" cy="1605" data-wc=""/>
+<circle r="0" cx="3799" cy="1416" data-wc=""/>
+<circle r="0" cx="2758" cy="1427" data-wc=""/>
+<circle r="0" cx="2802" cy="1245" data-wc=""/>
+<circle r="0" cx="2361" cy="1818" data-wc="wheelchair"/>
+<circle r="0" cx="1996" cy="1798" data-wc="changing wheelchair"/>
+<circle r="0" cx="2169" cy="1533" data-wc="changing"/>
+<circle r="0" cx="2357" cy="1919" data-wc=""/>
+<circle r="0" cx="2356" cy="1479" data-wc="wheelchair"/>
+<circle r="0" cx="3766" cy="1778" data-wc="wheelchair"/>
+<circle r="0" cx="3704" cy="1214" data-wc=""/>
+<circle r="0" cx="2502" cy="2117" data-wc=""/>
+<circle r="0" cx="1906" cy="1606" data-wc=""/>
+<circle r="0" cx="1991" cy="1611" data-wc="wheelchair"/>
+<circle r="0" cx="3446" cy="2549" data-wc=""/>
+<circle r="0" cx="2717" cy="1889" data-wc="wheelchair"/>
+<circle r="0" cx="5349" cy="573" data-wc=""/>
+<circle r="0" cx="4792" cy="965" data-wc=""/>
+<circle r="0" cx="5097" cy="943" data-wc=""/>
+<circle r="0" cx="5071" cy="717" data-wc=""/>
+<circle r="0" cx="4712" cy="599" data-wc=""/>
+<circle r="0" cx="4766" cy="420" data-wc=""/>
+<circle r="0" cx="5286" cy="1162" data-wc=""/>
+<circle r="0" cx="5560" cy="951" data-wc="wheelchair"/>
+<circle r="0" cx="5520" cy="1188" data-wc="wheelchair"/>
+<circle r="0" cx="4697" cy="660" data-wc=""/>
+<circle r="0" cx="5026" cy="940" data-wc=""/>
+<circle r="0" cx="5183" cy="537" data-wc="changing"/>
+<circle r="0" cx="4476" cy="865" data-wc=""/>
+<circle r="0" cx="4174" cy="555" data-wc=""/>
+<circle r="0" cx="4450" cy="689" data-wc=""/>
+<circle r="0" cx="4266" cy="905" data-wc="changing wheelchair"/>
+<circle r="0" cx="3439" cy="3425" data-wc=""/>
+<circle r="0" cx="5454" cy="3458" data-wc=""/>
+<circle r="0" cx="5129" cy="3987" data-wc=""/>
+<circle r="0" cx="5576" cy="3767" data-wc="wheelchair"/>
+<circle r="0" cx="4827" cy="4027" data-wc=""/>
+<circle r="0" cx="5266" cy="3138" data-wc="wheelchair"/>
+<circle r="0" cx="4704" cy="3558" data-wc=""/>
+<circle r="0" cx="5236" cy="3602" data-wc="changing wheelchair"/>
+<circle r="0" cx="4843" cy="3779" data-wc=""/>
+<circle r="0" cx="4765" cy="3531" data-wc=""/>
+<circle r="0" cx="4868" cy="3329" data-wc=""/>
+<circle r="0" cx="5461" cy="3244" data-wc=""/>
+<circle r="0" cx="5587" cy="3927" data-wc=""/>
+<circle r="0" cx="5075" cy="4183" data-wc="wheelchair"/>
+</g>
 <g class="m-parks">
 <circle r="0" cx="821" cy="1050" data-park="mk"/>
 <circle r="0" cx="2845" cy="484" data-park="epcot"/>

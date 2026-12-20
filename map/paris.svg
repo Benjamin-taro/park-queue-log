@@ -83,6 +83,32 @@
 <circle r="0" cx="2706" cy="1122" data-rides="15413 15422"/>
 <circle r="0" cx="2188" cy="714" data-rides="15415"/>
 </g>
+<g class="m-wc">
+<circle r="0" cx="1052" cy="377" data-wc="changing wheelchair"/>
+<circle r="0" cx="326" cy="594" data-wc="changing wheelchair"/>
+<circle r="0" cx="990" cy="1361" data-wc="changing wheelchair"/>
+<circle r="0" cx="684" cy="453" data-wc="changing wheelchair"/>
+<circle r="0" cx="468" cy="818" data-wc="wheelchair"/>
+<circle r="0" cx="933" cy="874" data-wc="changing wheelchair"/>
+<circle r="0" cx="1082" cy="717" data-wc="changing wheelchair"/>
+<circle r="0" cx="1043" cy="1165" data-wc="changing wheelchair"/>
+<circle r="0" cx="480" cy="1266" data-wc="changing wheelchair"/>
+<circle r="0" cx="776" cy="964" data-wc="changing wheelchair"/>
+<circle r="0" cx="642" cy="1116" data-wc="changing wheelchair"/>
+<circle r="0" cx="1196" cy="495" data-wc="changing wheelchair"/>
+<circle r="0" cx="925" cy="494" data-wc=""/>
+<circle r="0" cx="1048" cy="628" data-wc=""/>
+<circle r="0" cx="851" cy="569" data-wc=""/>
+<circle r="0" cx="2165" cy="332" data-wc="changing wheelchair"/>
+<circle r="0" cx="1698" cy="229" data-wc="changing wheelchair"/>
+<circle r="0" cx="2164" cy="873" data-wc="changing wheelchair"/>
+<circle r="0" cx="2667" cy="1000" data-wc="changing wheelchair"/>
+<circle r="0" cx="1890" cy="728" data-wc="wheelchair"/>
+<circle r="0" cx="2258" cy="225" data-wc="changing wheelchair"/>
+<circle r="0" cx="1920" cy="293" data-wc=""/>
+<circle r="0" cx="2353" cy="636" data-wc="wheelchair"/>
+<circle r="0" cx="1970" cy="498" data-wc=""/>
+</g>
 <g class="m-parks">
 <circle r="0" cx="582" cy="60" data-park="paris-park"/>
 <circle r="0" cx="2162" cy="101" data-park="paris-adventure"/>

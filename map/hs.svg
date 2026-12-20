@@ -33,4 +33,22 @@
 <circle r="0" cx="1088" cy="1546" data-rides="16342 16343"/>
 <circle r="0" cx="858" cy="1226" data-rides="16641"/>
 </g>
+<g class="m-wc">
+<circle r="0" cx="415" cy="784" data-wc=""/>
+<circle r="0" cx="974" cy="1173" data-wc=""/>
+<circle r="0" cx="849" cy="894" data-wc=""/>
+<circle r="0" cx="646" cy="995" data-wc=""/>
+<circle r="0" cx="658" cy="1373" data-wc=""/>
+<circle r="0" cx="471" cy="1384" data-wc=""/>
+<circle r="0" cx="990" cy="641" data-wc=""/>
+<circle r="0" cx="698" cy="456" data-wc="wheelchair"/>
+<circle r="0" cx="934" cy="412" data-wc="wheelchair"/>
+<circle r="0" cx="720" cy="1367" data-wc=""/>
+<circle r="0" cx="871" cy="961" data-wc=""/>
+<circle r="0" cx="438" cy="952" data-wc="changing"/>
+<circle r="0" cx="988" cy="1505" data-wc=""/>
+<circle r="0" cx="800" cy="1894" data-wc=""/>
+<circle r="0" cx="832" cy="1588" data-wc=""/>
+<circle r="0" cx="1098" cy="1688" data-wc="changing wheelchair"/>
+</g>
 </svg>

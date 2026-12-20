@@ -102,6 +102,47 @@
 <circle r="0" cx="2117" cy="1528" data-rides="8033"/>
 <circle r="0" cx="2509" cy="888" data-rides="8031"/>
 </g>
+<g class="m-wc">
+<circle r="0" cx="1511" cy="919" data-wc=""/>
+<circle r="0" cx="1048" cy="970" data-wc=""/>
+<circle r="0" cx="725" cy="773" data-wc=""/>
+<circle r="0" cx="363" cy="1276" data-wc=""/>
+<circle r="0" cx="1180" cy="1358" data-wc=""/>
+<circle r="0" cx="1228" cy="1153" data-wc=""/>
+<circle r="0" cx="894" cy="1013" data-wc=""/>
+<circle r="0" cx="347" cy="964" data-wc=""/>
+<circle r="0" cx="532" cy="1323" data-wc=""/>
+<circle r="0" cx="1381" cy="549" data-wc=""/>
+<circle r="0" cx="1312" cy="779" data-wc=""/>
+<circle r="0" cx="296" cy="1337" data-wc=""/>
+<circle r="0" cx="458" cy="1683" data-wc=""/>
+<circle r="0" cx="567" cy="854" data-wc=""/>
+<circle r="0" cx="711" cy="857" data-wc=""/>
+<circle r="0" cx="1334" cy="1570" data-wc=""/>
+<circle r="0" cx="40" cy="1295" data-wc=""/>
+<circle r="0" cx="2017" cy="1183" data-wc=""/>
+<circle r="0" cx="2171" cy="1351" data-wc=""/>
+<circle r="0" cx="1818" cy="1318" data-wc=""/>
+<circle r="0" cx="2437" cy="1240" data-wc=""/>
+<circle r="0" cx="2677" cy="1155" data-wc=""/>
+<circle r="0" cx="3114" cy="656" data-wc=""/>
+<circle r="0" cx="2494" cy="615" data-wc=""/>
+<circle r="0" cx="1680" cy="1791" data-wc=""/>
+<circle r="0" cx="1337" cy="2034" data-wc=""/>
+<circle r="0" cx="2268" cy="1524" data-wc=""/>
+<circle r="0" cx="2365" cy="263" data-wc=""/>
+<circle r="0" cx="2884" cy="280" data-wc=""/>
+<circle r="0" cx="2715" cy="414" data-wc=""/>
+<circle r="0" cx="2489" cy="1468" data-wc=""/>
+<circle r="0" cx="2424" cy="698" data-wc=""/>
+<circle r="0" cx="2796" cy="1270" data-wc=""/>
+<circle r="0" cx="1303" cy="2278" data-wc=""/>
+<circle r="0" cx="2972" cy="750" data-wc=""/>
+<circle r="0" cx="2552" cy="427" data-wc=""/>
+<circle r="0" cx="2036" cy="1637" data-wc=""/>
+<circle r="0" cx="1364" cy="2017" data-wc="wheelchair"/>
+<circle r="0" cx="2762" cy="695" data-wc=""/>
+</g>
 <g class="m-parks">
 <circle r="0" cx="1195" cy="171" data-park="tdl"/>
 <circle r="0" cx="2665" cy="60" data-park="tds"/>

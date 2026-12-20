@@ -172,7 +172,11 @@ main{padding-block:16px 40px}
 .m-track{fill:none;stroke:light-dark(#d0605a,#e07a70);stroke-width:1.6}
 .m-bldg{fill:light-dark(#e1cdab,#4a4236);stroke:light-dark(#c4ab82,#5e5444);stroke-width:1}
 .m-ride{fill:light-dark(#f6c28f,#875a37);stroke:light-dark(#d89a5e,#a8713f);stroke-width:1.2}
-.lands,.pins{position:absolute;inset:0;pointer-events:none}
+.lands,.pins,.wcs{position:absolute;inset:0;pointer-events:none}
+.map.nowc .wcs{display:none}
+.wc{position:absolute;transform:translate(-50%,-50%) scale(var(--ik,1));display:flex;align-items:center;gap:2px;height:17px;padding:0 4px;border:1.5px solid light-dark(#fff,#0c1220);border-radius:5px;background:#2f6fd6;color:#fff;font-size:10px;font-weight:800;line-height:1;letter-spacing:.03em;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.3);pointer-events:auto}
+.wc i{display:none;font-style:normal;font-size:11px}
+.map.near .wc i{display:inline}
 .parklb{position:absolute;z-index:6;transform:translate(-50%,-50%) scale(var(--ik,1));font-size:15px;font-weight:800;letter-spacing:.03em;color:#fff;background:light-dark(#2b3346,#0c1220);padding:3px 12px;border-radius:99px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none}
 .park3{z-index:100000 !important;font-size:15px;font-weight:800;letter-spacing:.03em;color:#fff;background:rgba(12,18,32,.78);padding:3px 12px;border-radius:99px;white-space:nowrap;pointer-events:none}
 .landlb{position:absolute;transform:translate(-50%,-50%) scale(var(--ik,1));font-size:13px;font-weight:800;letter-spacing:.02em;color:light-dark(#4b5263,#c5cbe0);background:light-dark(rgba(255,255,255,.72),rgba(12,18,32,.72));padding:1px 9px;border-radius:99px;white-space:nowrap}
@@ -337,13 +341,14 @@ footer li{margin:4px 0}
         <button class="btn" id="zoomIn" type="button" aria-label="拡大">＋</button>
         <button class="btn" id="zoomOut" type="button" aria-label="縮小">－</button>
         <button class="btn all" id="zoomAll" type="button">全体</button>
+        <button class="btn all" id="wcBtn" type="button" aria-pressed="true">トイレ</button>
         <button class="btn all" id="spin3d" type="button" aria-pressed="false">回す</button>
       </div>
       <div class="sheet" id="sheet" hidden></div>
       <p class="osm"><a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap</a></p>
     </div>
-    <p class="maphint" id="hint2d">ピンを押すとくわしく出ます。ドラッグで移動、＋－ か2本指（パソコンは Ctrl／⌘＋スクロール）で拡大できます。</p>
-    <p class="maphint" id="hint3d" hidden>柱の高さが待ち時間です。行列に並ぶ人は柱と同じ色で、待ちが長いほど列が長く伸びます。歩いている人は、パーク全体の平均待ちが長いほど増え、混んでいるアトラクションのまわりに集まります（どちらも待ち時間から割り出した目安です）。柱を押すとくわしく出ます。ドラッグで移動、右ドラッグか Shift＋ドラッグ（スマホは2本指）で回転、＋－ か2本指（パソコンは Ctrl／⌘＋スクロール）で拡大できます。</p>
+    <p class="maphint" id="hint2d">ピンを押すとくわしく出ます。青い「WC」はトイレで、寄ると ♿（車いすで使える）・🚼（おむつ替え台）の印も出ます（OpenStreetMap に載っているぶんだけ）。ドラッグで移動、＋－ か2本指（パソコンは Ctrl／⌘＋スクロール）で拡大できます。</p>
+    <p class="maphint" id="hint3d" hidden>柱の高さが待ち時間です。行列に並ぶ人は柱と同じ色で、待ちが長いほど列が長く伸びます。歩いている人は、パーク全体の平均待ちが長いほど増え、混んでいるアトラクションのまわりに集まります（どちらも待ち時間から割り出した目安です）。柱を押すとくわしく出ます。青い看板はトイレです。ドラッグで移動、右ドラッグか Shift＋ドラッグ（スマホは2本指）で回転、＋－ か2本指（パソコンは Ctrl／⌘＋スクロール）で拡大できます。</p>
     <p class="unplaced" id="unplaced"></p>
   </section>
   <div id="board"></div>
@@ -486,7 +491,7 @@ const save = () => { try { localStorage.setItem('pql', JSON.stringify(store)); }
 
 // ── 状態 ─────────────────────────────────────────────
 let park, date, follow = true, data = null, idx = 0, live = true, loading = false, loadedAt = 0, timer = null;
-let sort = store.sort || 'land', hideClosed = !!store.hideClosed;
+let sort = store.sort || 'land', hideClosed = !!store.hideClosed, showWc = store.wc !== false;  // showWc: 地図にトイレを出すか
 let speed = [0.5, 1, 2, 4].includes(store.speed) ? store.speed : 1;  // 再生の速さ。×1 は記録1回分（5分）を0.32秒で進める
 let view = ['map', '3d', 'list'].includes(store.view) ? store.view : 'map', selected = null;   // selected: 開いているピンの ride_id（空白区切り）
 const nodes = new Map(), sheetNodes = [], pins = new Map();
@@ -860,11 +865,12 @@ async function loadMap() {
     if (!res.ok) throw new Error(res.status);
     const svg = await res.text();
     if (key !== park.key) return;
-    mapIn.innerHTML = svg + '<div class="lands"></div><div class="pins"></div>';
+    mapIn.innerHTML = svg + '<div class="wcs"></div><div class="lands"></div><div class="pins"></div>';
   } catch { if (key === park.key) mapIn.innerHTML = '<p class="msg">地図を読み込めませんでした</p>'; return; }
   renderPins(); fitMap(); renderValues(false);
 }
 
+const WC = {wheelchair: {icon: '♿', note: '車いすで使える'}, changing: {icon: '🚼', note: 'おむつ替え台あり'}};
 function renderPins() {
   const svg = mapIn.querySelector('svg'), box = mapIn.querySelector('.pins');
   pins.clear();
@@ -884,6 +890,11 @@ function renderPins() {
   // エリア名は、そのエリアのピンの真ん中あたりに置く。全パークの地図では、パークの名前を敷地の上の端に出す
   mapIn.querySelector('.lands').innerHTML = [...lands].map(([land, l]) => `<span class="landlb" style="left:${(l.x / l.n).toFixed(2)}%;top:${(l.y / l.n).toFixed(2)}%">${esc(land)}</span>`).join('')
     + [...svg.querySelectorAll('[data-park]')].map(a => `<span class="parklb" style="left:${(a.cx.baseVal.value / vb.width * 100).toFixed(2)}%;top:${(a.cy.baseVal.value / vb.height * 100).toFixed(2)}%">${esc(byKey.get(a.dataset.park)?.tab || '')}</span>`).join('');
+  // トイレ（<circle data-wc>）。data-wc には wheelchair（車いすで使える）・changing（おむつ替え台）が入る
+  mapIn.querySelector('.wcs').innerHTML = [...svg.querySelectorAll('[data-wc]')].map(a => {
+    const f = a.dataset.wc.split(' ').filter(k => WC[k]), note = f.map(k => WC[k].note).join('・');
+    return `<span class="wc" title="トイレ${note ? `（${note}）` : ''}" style="left:${(a.cx.baseVal.value / vb.width * 100).toFixed(2)}%;top:${(a.cy.baseVal.value / vb.height * 100).toFixed(2)}%">WC${f.map(k => `<i>${WC[k].icon}</i>`).join('')}</span>`;
+  }).join('');
   const rest = (data?.rides || []).filter(r => !placed.has(r.id));
   $('#unplaced').innerHTML = rest.length ? '地図に位置がないもの：' + rest.map(r => `<button class="chip" type="button" data-ids="${esc(r.id)}">${esc(r.name)}</button>`).join('') : '';
 }
@@ -987,7 +998,7 @@ async function open3d() {
 function sync3d() {
   if (!b3 || view !== '3d' || !park?.map) return;
   const s = data?.snaps[idx];
-  b3.update({park, data, idx, ms: live || !s ? Date.now() : s.ms, live, selected, hideClosed});
+  b3.update({park, data, idx, ms: live || !s ? Date.now() : s.ms, live, selected, hideClosed, wc: showWc});
 }
 
 // ── カレンダー ───────────────────────────────────────
@@ -1193,6 +1204,9 @@ $('#zoomIn').addEventListener('click', () => is3d() ? b3?.zoom(1.6) : zoomCenter
 $('#zoomOut').addEventListener('click', () => is3d() ? b3?.zoom(1 / 1.6) : zoomCenter(1 / 1.6));
 $('#zoomAll').addEventListener('click', () => { if (is3d()) return b3?.home(); cam.k = 1; applyCam(); });
 $('#spin3d').addEventListener('click', () => b3?.spin());
+const setWc = on => { showWc = on; store.wc = on; save(); $('#wcBtn').setAttribute('aria-pressed', on); mapEl.classList.toggle('nowc', !on); sync3d(); };
+setWc(showWc);
+$('#wcBtn').addEventListener('click', () => setWc(!showWc));
 $('#sheet').addEventListener('click', e => { if (e.target.closest('.x')) select(null); });
 $('#unplaced').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) select(c.dataset.ids); });
 // ピンはキーボードでも開けるようにする（マウスと指は下の pointerup で扱う）

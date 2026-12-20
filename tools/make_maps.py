@@ -5,6 +5,9 @@
   python3 tools/make_maps.py mk epcot  # 名前を書いたパークだけ作る
   python3 tools/make_maps.py --cached tokyo  # 同じリゾートのパークをまとめた地図（RESORTS）も、名前で選べる
 
+トイレの位置は軽いので、建物などとは別に取って .cache/osm/<パーク>-wc.json に置く。
+--cached でも、このファイルがまだなければトイレだけ取りに行く。
+
 地図データは © OpenStreetMap contributors（ODbL）。ボードでは地図の隅と下の注記に出典を出している。
 一度作れば足りるので、5分おきの収集とは関係なく、手元で必要なときだけ実行する。
 """
@@ -181,6 +184,37 @@ out geom;""")
     return d
 
 
+def fetch_wc(key, poly):
+    """敷地のまわりのトイレ（amenity=toilets）。点で描かれたものも建物で描かれたものも、真ん中の位置で受け取る"""
+    path = os.path.join(CACHE, key + "-wc.json")
+    if "--cached" in sys.argv and os.path.exists(path):
+        return json.load(open(path))
+    lats, lons = [p[0] for p in poly], [p[1] for p in poly]
+    d = overpass(f'[out:json][timeout:60];nwr["amenity"="toilets"]({min(lats)},{min(lons)},{max(lats)},{max(lons)});out center tags;')
+    os.makedirs(CACHE, exist_ok=True)
+    json.dump(d, open(path, "w"))
+    return d
+
+
+def toilets(key, poly):
+    """敷地の中のトイレを [[(緯度, 経度), {"wheelchair", "changing"}]] で返す。
+    15 m 以内に並ぶもの（男女別の点や、建物と点の二重登録）は1つにまとめる"""
+    out = []
+    for e in fetch_wc(key, poly)["elements"]:
+        t, c = e.get("tags", {}), e.get("center") or e
+        if "lat" not in c or t.get("access") in ("private", "no"): continue
+        p = (c["lat"], c["lon"])
+        if not inside(p, poly): continue
+        flags = set()
+        if t.get("wheelchair") in ("yes", "designated") or t.get("toilets:wheelchair") in ("yes", "designated"): flags.add("wheelchair")
+        if t.get("changing_table") == "yes": flags.add("changing")
+        kx = 111320 * math.cos(math.radians(p[0]))
+        near = next((w for w in out if math.hypot((w[0][0] - p[0]) * 111320, (w[0][1] - p[1]) * kx) < 15), None)
+        if near: near[1].update(flags)
+        else: out.append([p, flags])
+    return out
+
+
 def layer(t, is_ride):
     if t.get("natural") == "water" or "water" in t: return "water"
     if t.get("waterway") in ("river", "stream", "canal", "ditch", "drain"): return "stream"
@@ -272,7 +306,7 @@ def gather(key):
             pts = [q for r, _ in rings(by_ref[ref]) for q in r]
             p = (sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts))
         anchors.append((p, ids))
-    gathered[key] = {"key": key, "poly": poly, "items": items, "anchors": anchors,
+    gathered[key] = {"key": key, "poly": poly, "items": items, "anchors": anchors, "wc": toilets(key, poly),
                      "c": (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))}
     return gathered[key]
 
@@ -298,7 +332,7 @@ def render(key, groups, rotate, origin):
         return f"M{q[0][0]} {q[0][1]}l" + " ".join(steps).replace(" -", "-") + ("z" if closed else "")
 
     one = len(groups) == 1
-    clips, layers, anchors, outlines, names = [], [], [], [], []
+    clips, layers, anchors, outlines, names, wcs = [], [], [], [], [], []
     for g in groups:
         off = g.get("off", (0, 0))
         cid = f"clip-{key}" if one else f"clip-{key}-{g['key']}"
@@ -313,6 +347,9 @@ def render(key, groups, rotate, origin):
         for p, ids in g["anchors"]:
             x, y = turn(p, off)
             anchors.append(f'<circle r="0" cx="{round(x - x0)}" cy="{round(y - y0)}" data-rides="{" ".join(map(str, ids))}"/>')
+        for p, flags in g["wc"]:  # トイレ。data-wc には車いすで使えるか（wheelchair）・おむつ替え台（changing）を書く
+            x, y = turn(p, off)
+            wcs.append(f'<circle r="0" cx="{round(x - x0)}" cy="{round(y - y0)}" data-wc="{" ".join(sorted(flags))}"/>')
         if not one:
             # パークの名前を出す位置: 敷地のいちばん上の部分の真ん中
             pts = [turn(p, off) for p in g["poly"]]
@@ -324,17 +361,18 @@ def render(key, groups, rotate, origin):
            "<!-- 地図データ © OpenStreetMap contributors (ODbL) https://www.openstreetmap.org/copyright -->",
            f'<defs>{"".join(clips)}</defs>', f'<path class="m-land" d="{outline}"/>']
     svg += layers + [f'<path class="m-edge" d="{outline}"/>', '<g class="m-anchors">', *anchors, "</g>"]
+    if wcs: svg += ['<g class="m-wc">', *wcs, "</g>"]
     if names: svg += ['<g class="m-parks">', *names, "</g>"]
     svg += ["</svg>"]
     os.makedirs(os.path.join(ROOT, "map"), exist_ok=True)
     open(os.path.join(ROOT, "map", key + ".svg"), "w").write("\n".join(svg) + "\n")
-    return len(anchors)
+    return len(anchors), len(wcs)
 
 
 def make(key, park):
     g = gather(key)
     if not g: return
-    n = render(key, [g], park["rotate"], g["c"])
+    n, nwc = render(key, [g], park["rotate"], g["c"])
 
     # 記録に出てくるのに地図に位置がないアトラクションを知らせる
     placed = {str(i) for _, *ids in park["pins"] for i in ids}
@@ -343,7 +381,7 @@ def make(key, park):
         for r in csv.DictReader(open(f, encoding="utf-8")):
             seen[r["ride_id"]] = r["ride_name"]
     missing = [f"{i} {n}" for i, n in seen.items() if i not in placed]
-    print(f"{key}: {n} か所", f"／位置がないもの: {', '.join(missing)}" if missing else "")
+    print(f"{key}: {n} か所・トイレ {nwc}", f"／位置がないもの: {', '.join(missing)}" if missing else "")
 
 
 def gap_between(a, b):
@@ -380,8 +418,8 @@ def make_resort(key, resort):
                 if not placed or min(gap_between(moved, p) for p in placed) >= resort["pack"]: break
                 t += 10
             g["off"] = off; placed.append(moved)
-    n = render(key, groups, resort["rotate"], origin)
-    print(f"{key}: {n} か所（{'・'.join(resort['parts'])}）")
+    n, nwc = render(key, groups, resort["rotate"], origin)
+    print(f"{key}: {n} か所・トイレ {nwc}（{'・'.join(resort['parts'])}）")
 
 
 if __name__ == "__main__":

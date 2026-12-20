@@ -69,4 +69,26 @@
 <circle r="0" cx="241" cy="1329" data-rides="14168 14326"/>
 <circle r="0" cx="939" cy="1792" data-rides="674 17954"/>
 </g>
+<g class="m-wc">
+<circle r="0" cx="967" cy="583" data-wc="wheelchair"/>
+<circle r="0" cx="453" cy="1566" data-wc=""/>
+<circle r="0" cx="1084" cy="1392" data-wc=""/>
+<circle r="0" cx="385" cy="1123" data-wc="wheelchair"/>
+<circle r="0" cx="1432" cy="1286" data-wc="wheelchair"/>
+<circle r="0" cx="775" cy="1374" data-wc=""/>
+<circle r="0" cx="277" cy="1196" data-wc="wheelchair"/>
+<circle r="0" cx="1025" cy="1139" data-wc=""/>
+<circle r="0" cx="852" cy="1704" data-wc=""/>
+<circle r="0" cx="811" cy="1001" data-wc="changing wheelchair"/>
+<circle r="0" cx="1172" cy="1482" data-wc=""/>
+<circle r="0" cx="837" cy="1397" data-wc="wheelchair"/>
+<circle r="0" cx="792" cy="1229" data-wc=""/>
+<circle r="0" cx="1045" cy="1767" data-wc=""/>
+<circle r="0" cx="833" cy="1786" data-wc="wheelchair"/>
+<circle r="0" cx="390" cy="801" data-wc="wheelchair"/>
+<circle r="0" cx="627" cy="844" data-wc=""/>
+<circle r="0" cx="1020" cy="814" data-wc="changing wheelchair"/>
+<circle r="0" cx="875" cy="1576" data-wc="wheelchair"/>
+<circle r="0" cx="565" cy="1258" data-wc=""/>
+</g>
 </svg>

@@ -56,4 +56,23 @@
 <circle r="0" cx="606" cy="540" data-rides="7995"/>
 <circle r="0" cx="623" cy="716" data-rides="7991"/>
 </g>
+<g class="m-wc">
+<circle r="0" cx="808" cy="272" data-wc=""/>
+<circle r="0" cx="867" cy="734" data-wc=""/>
+<circle r="0" cx="675" cy="1060" data-wc=""/>
+<circle r="0" cx="1185" cy="1413" data-wc=""/>
+<circle r="0" cx="1253" cy="594" data-wc=""/>
+<circle r="0" cx="1047" cy="551" data-wc=""/>
+<circle r="0" cx="913" cy="887" data-wc=""/>
+<circle r="0" cx="873" cy="1435" data-wc=""/>
+<circle r="0" cx="1229" cy="1243" data-wc=""/>
+<circle r="0" cx="441" cy="408" data-wc=""/>
+<circle r="0" cx="671" cy="472" data-wc=""/>
+<circle r="0" cx="1248" cy="1479" data-wc=""/>
+<circle r="0" cx="1591" cy="1311" data-wc=""/>
+<circle r="0" cx="759" cy="1217" data-wc=""/>
+<circle r="0" cx="760" cy="1072" data-wc=""/>
+<circle r="0" cx="1462" cy="437" data-wc=""/>
+<circle r="0" cx="1210" cy="1735" data-wc=""/>
+</g>
 </svg>

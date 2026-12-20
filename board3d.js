@@ -28,6 +28,8 @@ const P_SCALE = 1.4, QUEUE_MAX = 10000;
 // 歩く人は、園路の長さ7単位につき1人ぶん用意する（1,500〜16,000人）。園路の長いパークでも、混み具合が同じなら同じ密度に見える。
 // 上限は、いくつものパークを並べた「全パーク」の地図に合わせてある
 const WALK_PER = 7, WALK_MIN = 1500, WALK_MAX = 16000;
+// トイレの看板: 柱の高さと看板の高さ（人より少し高く、建物に埋もれない程度）
+const WC_POLE = 16, WC_SIGN = 14;
 // 行列: 待ち1分あたりの人数と上限、2人並びの前後の間隔、横の間隔、園路の中心からの距離、
 // 折り返したときの列の間隔、折り返すまでの長さ
 const Q_PER_MIN = 1.2, Q_CAP = 150, Q_STEP = 2.4, Q_PAIR = 1.7, Q_SIDE = 4.5, Q_LANE = 4, Q_ROOM = 260;
@@ -164,6 +166,26 @@ function queueSpot(walks, net, px, pz) {
 
 const svgCache = new Map();
 
+// トイレの看板の絵: 青地に白で「WC」。車いすで使える（♿）・おむつ替え台（🚼）なら、白い枠に入れて横に足す
+const WC_ICON = {wheelchair: '♿', changing: '🚼'};
+function wcTexture(flags) {
+  const icons = flags.split(' ').map(f => WC_ICON[f]).filter(Boolean);
+  const h = 64, w = 96 + icons.length * 52;
+  const cv = Object.assign(document.createElement('canvas'), {width: w, height: h}), g = cv.getContext('2d');
+  g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(0, 0, w, h, 14); g.fill();
+  g.fillStyle = '#2f6fd6'; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 11); g.fill();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#ffffff'; g.font = '800 36px system-ui, sans-serif'; g.fillText('WC', 48, h / 2 + 2);
+  icons.forEach((ic, i) => {
+    const x = 92 + i * 52;
+    g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(x, 10, 44, 44, 8); g.fill();
+    g.font = '32px system-ui, sans-serif'; g.fillText(ic, x + 22, h / 2 + 2);
+  });
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return {tex, aspect: w / h};
+}
+
 // box の中に 3D の園内を作る。onPick(ids) は柱を押したとき（空いたところを押したときは null）、
 // onSpin(on) はゆっくり回すかどうかが変わったときに呼ぶ。WebGL が使えないときは例外を投げる
 export function createBoard3D(box, {onPick, onSpin} = {}) {
@@ -262,7 +284,7 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
   };
 
   // ── 状態 ───────────────────────────────────────────
-  let park = null, world = null, pins = [], crowd = null, envMats = [];
+  let park = null, world = null, pins = [], crowd = null, envMats = [], wcs = null;  // wcs: トイレの看板をまとめた組
   let R = 1500, mapW = 2000, mapH = 2000, builtKey = null, loadingKey = null;
   let want = null, curData, curSel = null, lastPaint = 0, active = false, onScreen = true, zoomGoal = null;
   const fly = {to: null}, intro = {t: 1, from: 1, dist: 0};
@@ -309,7 +331,7 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
       for (const m of [].concat(o.material || [])) if (!shared.has(m)) { m.map?.dispose(); m.dispose(); }
     });
     scene.remove(world);
-    world = null; pins = []; crowd = null; envMats = []; builtKey = null;
+    world = null; pins = []; crowd = null; envMats = []; wcs = null; builtKey = null;
   }
 
   async function loadPark(p) {
@@ -482,6 +504,23 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
       const label = new CSS2DObject(el); label.position.set(+a.getAttribute('cx'), 60, +a.getAttribute('cy'));
       g.add(label);
     });
+    // トイレ: 細い柱の上に看板を立てる。看板はいつもこちらを向き、夜も明るいまま
+    wcs = new THREE.Group();
+    const poles = [], signs = {};
+    doc.querySelectorAll('[data-wc]').forEach(a => {
+      const x = +a.getAttribute('cx'), z = +a.getAttribute('cy'), f = a.getAttribute('data-wc') || '';
+      if (!signs[f]) { const {tex, aspect} = wcTexture(f); signs[f] = {mat: new THREE.SpriteMaterial({map: tex}), aspect}; }
+      const sp = new THREE.Sprite(signs[f].mat);
+      sp.position.set(x, 0, z); sp.userData.aspect = signs[f].aspect;  // 大きさと高さは毎フレーム sizeSigns で決める
+      wcs.add(sp);
+      const c = new THREE.CylinderGeometry(0.6, 0.6, WC_POLE, 6); c.translate(x, WC_POLE / 2, z); poles.push(c);
+    });
+    if (poles.length) {
+      const m = new THREE.Mesh(mergeGeometries(poles), envMat(new THREE.MeshStandardMaterial({color: '#dfe3ea', roughness: 0.6})));
+      poles.forEach(c => c.dispose());
+      m.castShadow = true; wcs.add(m);
+    }
+    g.add(wcs);
     return g;
   }
 
@@ -531,6 +570,7 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
   function apply() {
     const w = want;
     if (!w || !world || w.park.key !== builtKey) return;
+    wcs.visible = w.wc !== false;
     if (w.data !== curData) {
       curData = w.data;
       for (const p of pins) {
@@ -605,6 +645,13 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
     if (hit) onPick?.(hit.object.userData.pin.key); else if (curSel) onPick?.(null);
   });
 
+  // トイレの看板は、引いて見るときほど大きくする（人と同じ考え方。寄ったときは人より少し大きい程度）
+  function sizeSigns() {
+    if (!wcs?.visible) return;
+    const s = WC_SIGN * clamp(camera.position.distanceTo(controls.target) / 600, 1, 3);
+    for (const sp of wcs.children) if (sp.isSprite) { sp.scale.set(s * sp.userData.aspect, s, 1); sp.position.y = WC_POLE + s / 2; }
+  }
+
   // 毎フレーム、柱の高さと人の位置を動かす
   function moveCrowd(dt, t) {
     if (!crowd) return;
@@ -668,7 +715,7 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
       p.gem.rotation.y = reduceMotion ? 0 : t * 0.9 + p.phase;
       p.label.position.y = p.h + (p.gem.visible ? 32 : 10);
     }
-    moveCrowd(dt, t);
+    moveCrowd(dt, t); sizeSigns();
     if (want?.live && park && Date.now() - lastPaint > 60e3) paintTime(Date.now());  // LIVE のときは空と光を1分ごとに今に合わせる
     if (intro.t < 1) {  // パークを開いたときに、少し遠くから寄っていく
       intro.t = Math.min(1, intro.t + dt / 1.8);
