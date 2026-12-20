@@ -173,6 +173,8 @@ main{padding-block:16px 40px}
 .m-bldg{fill:light-dark(#e1cdab,#4a4236);stroke:light-dark(#c4ab82,#5e5444);stroke-width:1}
 .m-ride{fill:light-dark(#f6c28f,#875a37);stroke:light-dark(#d89a5e,#a8713f);stroke-width:1.2}
 .lands,.pins{position:absolute;inset:0;pointer-events:none}
+.parklb{position:absolute;z-index:6;transform:translate(-50%,-50%) scale(var(--ik,1));font-size:15px;font-weight:800;letter-spacing:.03em;color:#fff;background:light-dark(#2b3346,#0c1220);padding:3px 12px;border-radius:99px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none}
+.park3{z-index:100000 !important;font-size:15px;font-weight:800;letter-spacing:.03em;color:#fff;background:rgba(12,18,32,.78);padding:3px 12px;border-radius:99px;white-space:nowrap;pointer-events:none}
 .landlb{position:absolute;transform:translate(-50%,-50%) scale(var(--ik,1));font-size:13px;font-weight:800;letter-spacing:.02em;color:light-dark(#4b5263,#c5cbe0);background:light-dark(rgba(255,255,255,.72),rgba(12,18,32,.72));padding:1px 9px;border-radius:99px;white-space:nowrap}
 .pin{--pc:light-dark(#8a90a0,#59607a);position:absolute;pointer-events:auto;transform:translate(-50%,-100%) scale(var(--ik,1));transform-origin:50% 100%;display:flex;align-items:center;gap:5px;height:26px;min-width:32px;padding:0 7px;margin-top:-6px;border:2px solid light-dark(#fff,#0c1220);border-radius:9px;background:var(--pc);color:light-dark(#fff,#0c1220);font:800 15px/1 inherit;white-space:nowrap;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .pin::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--pc)}
@@ -383,6 +385,19 @@ const PARKS = [
   {key:'dl', folder:'anaheim-disneyland', tpw:'7340550b-c14d-4def-80bb-acdb51d49a66', name:'ディズニーランド', tab:'ディズニーランド', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8121, lon:-117.9190, map:true, rot:0},
   {key:'dca', folder:'anaheim-california-adventure', tpw:'832fcd51-ea19-4e77-85c7-75d5843b127c', name:'ディズニー・カリフォルニア・アドベンチャー', tab:'カリフォルニア・アドベンチャー', city:'アナハイム', tz:'America/Los_Angeles', lat:33.8061, lon:-117.9209, map:true, rot:-170},
 ];
+// 同じリゾートのパークをまとめて見る「全パーク」。数字・一覧・グラフは、パークごとの記録を同じ時刻どうしで足し合わせる。
+// 地図は tools/make_maps.py の RESORTS が、パークを同じ向きで1枚に並べて作る（rot はそこで回した角度）。背景写真は最初のパークのもの
+const RESORTS = [
+  {key:'tokyo', parts:['tdl', 'tds'], name:'東京ディズニーリゾート', rot:-64},
+  {key:'paris', parts:['paris-park', 'paris-adventure'], name:'ディズニーランド・パリ', rot:-94},
+  {key:'orlando', parts:['mk', 'epcot', 'hs', 'ak'], name:'ウォルト・ディズニー・ワールド', rot:-90},
+  {key:'anaheim', parts:['dl', 'dca'], name:'ディズニーランド・リゾート', rot:-90},
+].map(r => {
+  const ps = r.parts.map(k => PARKS.find(p => p.key === k)), mean = f => ps.reduce((a, p) => a + p[f], 0) / ps.length;
+  return {...r, parts: ps, tab: '全パーク', city: ps[0].city, tz: ps[0].tz, lat: mean('lat'), lon: mean('lon'), map: true, photo: ps[0].key};
+});
+const byKey = new Map([...PARKS, ...RESORTS].map(p => [p.key, p]));
+const partsOf = p => p.parts || [p];
 const REFRESH_MS = 5 * 60e3;
 
 // 背景写真。どれも Wikimedia Commons の自由ライセンスの写真を縮小して img/ に置いている。
@@ -531,11 +546,19 @@ function build(rows, tz, today, plan = []) {
     const t = r[c.fetched_at_utc];
     let s = bySnap.get(t); if (!s) bySnap.set(t, s = {ms: Date.parse(t), v: new Map()});
     const id = r[c.ride_id];
-    rides.set(id, {id, name: r[c.ride_name], land: r[c.land] || 'その他', sr: isSR(r[c.ride_name])});
+    rides.set(id, {id, name: r[c.ride_name], land: r[c.land] || 'その他', sr: isSR(r[c.ride_name]), park: c.park != null ? r[c.park] : undefined});
     s.v.set(id, {open: r[c.is_open] === '1', wait: +r[c.wait_time] || 0, upd: r[c.last_updated]});
   }
   const all = [...bySnap.values()].sort((a, b) => a.ms - b.ms);
   if (!all.length) return null;
+  // 全パーク: あるパークの記録だけが抜けた時刻は、そのアトラクションの直前の値（15分以内）で埋める。抜けたままだと数字が跳ねる
+  if (c.park != null) {
+    const last = new Map();
+    for (const s of all) {
+      for (const [id, x] of s.v) last.set(id, {x, ms: s.ms});
+      for (const [id, l] of last) if (!s.v.has(id) && s.ms - l.ms <= 15 * 6e4) s.v.set(id, l.x);
+    }
+  }
   for (const s of all) {
     const main = [...s.v.entries()].filter(([id]) => !rides.get(id).sr).map(([, x]) => x);
     const open = main.filter(x => x.open);
@@ -620,9 +643,9 @@ const photoUrl = p => COMMONS + encodeURI(p.file);
 const photoCredit = p => `<a href="${esc(photoUrl(p))}">写真: ${esc(p.by)}</a> / ` + (LICENSES[p.lic] ? `<a href="${LICENSES[p.lic]}">${esc(p.lic)}</a>` : esc(p.lic));  // パブリックドメインはリンクなし
 let shownPhoto = null;
 function renderPhotos() {
-  const list = PHOTOS[park.key] || [];
+  const list = PHOTOS[park.photo || park.key] || [];
   $('#photos').innerHTML = list.map(p => {
-    const f = `img/${park.key}-${p.t}`;
+    const f = `img/${park.photo || park.key}-${p.t}`;
     const src = p.wide ? `src="${f}.jpg"` : `srcset="${f}-960.jpg 960w, ${f}.jpg 1920w" sizes="100vw" src="${f}.jpg"`;
     return `<img alt="" decoding="async" data-t="${p.t}" style="object-position:${p.pos}" ${src}>`;
   }).join('');
@@ -633,7 +656,7 @@ function renderPhotos() {
 // 昼の写真は太陽が2〜10度の間で現れ、夕方の写真は −4〜−10度の間で夜に入れ替わる
 function paintPhotos(alt) {
   const day = clamp((alt - 2) / 8, 0, 1), night = clamp((-4 - alt) / 6, 0, 1);
-  const list = PHOTOS[park.key] || [];
+  const list = PHOTOS[park.photo || park.key] || [];
   const op = {night: 1, dusk: 1 - night, day};
   for (const img of $('#photos').children) img.style.opacity = op[img.dataset.t];
   const top = day >= .5 ? 'day' : night < .5 && list.some(p => p.t === 'dusk') ? 'dusk' : 'night';
@@ -653,9 +676,9 @@ function paintPhotos(alt) {
 function renderTabs() {
   const cities = [...new Set(PARKS.map(p => p.city))];
   $('#tabs').innerHTML = cities.map(c => {
-    const ps = PARKS.filter(p => p.city === c);
+    const ps = [...PARKS, ...RESORTS].filter(p => p.city === c);
     return `<div class="city"><small data-tz="${ps[0].tz}">${c} ${hm(ps[0].tz, Date.now())}</small><div>`
-      + ps.map(p => `<a href="#${p.key}" aria-label="${esc(p.name)}"${p === park ? ' aria-current="page"' : ''}>${esc(p.tab)}</a>`).join('') + '</div></div>';
+      + ps.map(p => `<a href="#${p.key}" aria-label="${esc(p.parts ? p.name + 'の全パーク' : p.name)}"${p === park ? ' aria-current="page"' : ''}>${esc(p.tab)}</a>`).join('') + '</div></div>';
   }).join('');
   $('#tabs [aria-current]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
 }
@@ -684,7 +707,7 @@ function renderHero() {
   let best = null;
   for (const [id, x] of s.v) { const r = data.rides.find(r => r.id === id); if (x.open && !r.sr && (!best || x.wait > best.x.wait)) best = {x, r}; }
   $('#sMax').innerHTML = best ? `${best.x.wait}<small>分</small>` : '—';
-  $('#sMaxName').textContent = best ? best.r.name : '';
+  $('#sMaxName').textContent = best ? best.r.name + (park.parts ? `（${byKey.get(best.r.park).tab}）` : '') : '';
 }
 
 const PLAN_LABEL = {'Early Entry': 'アーリーエントリー', 'Extra Magic Hours': 'エクストラ・マジック・アワー', 'Extended Evening': 'エクステンデッド・イブニング', 'Special Ticketed Event': '別チケットのイベント'};
@@ -696,7 +719,13 @@ function renderDay() {
   const hrs = data?.hours, plan = (data?.plan || []).filter(x => x.type !== 'CLOSED');
   const shown = (plan.length ? plan : hrs ? [{type: 'OPERATING', from: hrs.from, to: hrs.ongoing ? Infinity : hrs.to}] : [])
     .filter(x => x.to > data.snaps[0].ms && x.from < data.snaps.at(-1).ms);  // グラフの範囲にかからない時間帯は出さない
-  $('#bands').innerHTML = shown.map(x => { const a = data.at(x.from), b = data.at(x.to); return `<i class="${x.type === 'OPERATING' ? '' : 'x'}" style="left:${a}%;width:${Math.max(b - a, 0.3)}%"></i>`; }).join('');
+  // 重なる時間帯は1本の帯にする（全パークでは、パークごとの営業時間が重なる）
+  const bands = [];
+  for (const x of shown.toSorted((a, b) => a.from - b.from)) {
+    const k = x.type === 'OPERATING' ? '' : 'x', last = bands.findLast(b => b.k === k);
+    if (last && x.from <= last.to) last.to = Math.max(last.to, x.to); else bands.push({k, from: x.from, to: x.to});
+  }
+  $('#bands').innerHTML = bands.map(x => { const a = data.at(x.from), b = data.at(x.to); return `<i class="${x.k}" style="left:${a}%;width:${Math.max(b - a, 0.3)}%"></i>`; }).join('');
   $('#lgBand').textContent = plan.length ? '営業時間（予定）' : hrs ? '営業していた時間（記録から）' : '営業時間';
   $('#lgExtra').hidden = !shown.some(x => x.type !== 'OPERATING');
   if (!data) { $('#avgPath').setAttribute('d', ''); $('#openPath').setAttribute('d', ''); ticks.innerHTML = ''; $('#range').textContent = ''; return; }
@@ -710,9 +739,18 @@ function renderDay() {
   ticks.innerHTML = marks.map(([x, h]) => `<span style="left:${x}%">${h}時</span>`).join('');
   // 営業時間は記録から割り出したものなので「ごろ」を付ける（東京では公式の時刻より5〜10分遅れて「営業中」になった）
   const city = `${park.city}時間`, parts = [], ops = data.plan.filter(x => x.type === 'OPERATING');
-  if (ops.length) parts.push(`営業 ${ops.map(x => `${planTime(x.from)}〜${planTime(x.to)}`).join('、')}（予定、${city}）`);
+  // 全パークでは、パークごとに書く。どのパークも同じ時間なら1回だけ書く
+  const times = xs => xs.map(x => `${planTime(x.from)}〜${planTime(x.to)}`).join('、');
+  const each = partsOf(park).map(p => [p, times(ops.filter(x => !x.park || x.park === p.key))]).filter(([, t]) => t);
+  if (ops.length) parts.push(`営業 ${each.length === partsOf(park).length && new Set(each.map(([, t]) => t)).size === 1 ? each[0][1] : each.map(([p, t]) => `${p.tab} ${t}`).join('・')}（予定、${city}）`);
   else if (data.plan.some(x => x.type === 'CLOSED')) parts.push('休園（予定）');
-  for (const x of data.plan) if (x.type === 'EXTRA_HOURS' || x.type === 'TICKETED_EVENT') parts.push(`${PLAN_LABEL[x.desc] || x.desc || '特別な営業'} ${planTime(x.from)}〜${planTime(x.to)}`);
+  const extra = new Map();  // 同じ特別な営業がいくつものパークにあるときは、まとめて1回書く
+  for (const x of data.plan) if (x.type === 'EXTRA_HOURS' || x.type === 'TICKETED_EVENT') {
+    const t = `${PLAN_LABEL[x.desc] || x.desc || '特別な営業'} ${planTime(x.from)}〜${planTime(x.to)}`;
+    if (!extra.has(t)) extra.set(t, []);
+    if (x.park) extra.get(t).push(byKey.get(x.park).tab);
+  }
+  for (const [t, tabs] of extra) parts.push(tabs.length && tabs.length < partsOf(park).length ? `${tabs.join('・')}の${t}` : t);
   if (hrs) {
     const from = hm(park.tz, hrs.from) + (hrs.started ? '（記録の開始）' : '');
     const rec = hrs.ongoing ? `${from}${hrs.started ? '' : 'ごろ'}から営業中` : `${from}〜${hrs.late ? '翌日' : hm(park.tz, hrs.to) + 'ごろ'}`;
@@ -723,13 +761,15 @@ function renderDay() {
   const sl = $('#slider'); sl.max = snaps.length - 1;
 }
 
+// エリアの名前。全パークでは、どのパークのエリアかを前に付ける
+const areaOf = r => r.park ? `${byKey.get(r.park).tab}・${r.land}` : r.land;
 const cardNode = el => ({id: el.dataset.id, el, num: el.querySelector('.num'), diff: el.querySelector('.diff'), mark: el.querySelector('.mark'), upd: el.querySelector('.upd'), last: undefined});
 
 function rideCard(r, withLand = sort === 'wait') {
   const vals = data.snaps.map(s => { const x = s.v.get(r.id); return x && x.open ? x.wait : null; });
   const name = r.sr ? r.name.replace(/\s*single rider\s*$/i, '') : r.name;
   return `<article class="ride" data-id="${esc(r.id)}">
-    <div><h4>${esc(name)}</h4>${r.sr ? '<span class="tag">シングルライダー</span>' : ''}${withLand ? `<span class="area">${esc(r.land)}</span>` : ''}</div>
+    <div><h4>${esc(name)}</h4>${r.sr ? '<span class="tag">シングルライダー</span>' : ''}${withLand ? `<span class="area">${esc(areaOf(r))}</span>` : ''}</div>
     <div class="val"><b class="num"></b><span class="unit">分</span><span class="diff"></span></div>
     <div class="spark"><svg viewBox="0 0 100 34" preserveAspectRatio="none"><path d="${linePath(vals, data.xs, data.maxW, 34)}"/></svg><i class="mark"></i></div>
     <p class="upd"></p>
@@ -742,7 +782,7 @@ function renderBoard() {
   let groups;
   if (sort === 'land') {
     const m = new Map();
-    for (const r of data.rides) { if (!m.has(r.land)) m.set(r.land, []); m.get(r.land).push(r); }
+    for (const r of data.rides) { const a = areaOf(r); if (!m.has(a)) m.set(a, []); m.get(a).push(r); }
     groups = [...m].map(([land, rs]) => [land, rs.sort((a, b) => a.name.localeCompare(b.name))]);
   } else groups = [['', data.rides]];
   board.innerHTML = groups.map(([land, rs]) => `<section class="land">${land ? `<h3>${esc(land)}</h3>` : '<h3>待ち時間の長い順</h3>'}<div class="grid">${rs.map(r => rideCard(r)).join('')}</div></section>`).join('');
@@ -841,8 +881,9 @@ function renderPins() {
   }
   box.innerHTML = html;
   for (const b of box.children) pins.set(b.dataset.ids.split(' ')[0], b);
-  // エリア名は、そのエリアのピンの真ん中あたりに置く
-  mapIn.querySelector('.lands').innerHTML = [...lands].map(([land, l]) => `<span class="landlb" style="left:${(l.x / l.n).toFixed(2)}%;top:${(l.y / l.n).toFixed(2)}%">${esc(land)}</span>`).join('');
+  // エリア名は、そのエリアのピンの真ん中あたりに置く。全パークの地図では、パークの名前を敷地の上の端に出す
+  mapIn.querySelector('.lands').innerHTML = [...lands].map(([land, l]) => `<span class="landlb" style="left:${(l.x / l.n).toFixed(2)}%;top:${(l.y / l.n).toFixed(2)}%">${esc(land)}</span>`).join('')
+    + [...svg.querySelectorAll('[data-park]')].map(a => `<span class="parklb" style="left:${(a.cx.baseVal.value / vb.width * 100).toFixed(2)}%;top:${(a.cy.baseVal.value / vb.height * 100).toFixed(2)}%">${esc(byKey.get(a.dataset.park)?.tab || '')}</span>`).join('');
   const rest = (data?.rides || []).filter(r => !placed.has(r.id));
   $('#unplaced').innerHTML = rest.length ? '地図に位置がないもの：' + rest.map(r => `<button class="chip" type="button" data-ids="${esc(r.id)}">${esc(r.name)}</button>`).join('') : '';
 }
@@ -883,7 +924,7 @@ function fitMap(reset = !cam.fitted) {
   mapIn.style.width = cam.w + 'px'; mapIn.style.height = cam.h + 'px';
   if (reset) {
     // 狭い画面ではピンが重ならない程度まで寄せ、ピンの真ん中を見せる
-    cam.k = clamp(0.5 / s, 1, 5); cam.fitted = true;
+    cam.k = park.parts ? 1 : clamp(0.5 / s, 1, 5); cam.fitted = true;  // 全パークは、まずどのパークも見えるようにする
     const ps = [...pins.values()], cx = ps.length ? ps.reduce((a, p) => a + parseFloat(p.style.left), 0) / ps.length : 50, cy = ps.length ? ps.reduce((a, p) => a + parseFloat(p.style.top), 0) / ps.length : 50;
     cam.x = W / 2 - cam.w * cam.k * cx / 100; cam.y = H / 2 - cam.h * cam.k * cy / 100;
   }
@@ -974,7 +1015,8 @@ function renderDateBtn() {
   b.setAttribute('aria-label', `表示する日 ${m}月${d}日（${park.city}時間）。押すとカレンダーが開きます`);
 }
 function renderCal() {
-  const today = ymd(park.tz), known = recDays ? recDays[park.folder] || new Set() : null;  // null のときは記録の有無で絞らない
+  // null のときは記録の有無で絞らない。全パークでは、どれかのパークに記録がある日
+  const today = ymd(park.tz), known = recDays ? new Set(partsOf(park).flatMap(p => [...(recDays[p.folder] || [])])) : null;
   const first = known?.size ? [...known].sort()[0].slice(0, 7) : null;
   const [y, m] = calMonth.split('-').map(Number), lead = dow(calMonth + '-01'), len = new Date(Date.UTC(y, m, 0)).getUTCDate();
   let cells = WEEK.map(w => `<small>${w}</small>`).join('') + '<span></span>'.repeat(lead);
@@ -1038,24 +1080,40 @@ function tick() {
 }
 
 async function load() {
-  const p = park, d = date, planP = scheduleOf(p, d);  // 予定は記録と並べて読む
+  // 全パークでは、パークごとの記録と予定を並べて読む。予定には、どのパークのものかを付ける
+  const p = park, d = date, ps = partsOf(p);
+  const planP = Promise.all(ps.map(x => scheduleOf(x, d).then(list => p.parts ? list.map(y => ({...y, park: x.key})) : list)));  // 予定は記録と並べて読む
   loading = true; loadedAt = Date.now();
   const keepMs = data && !live ? data.snaps[idx].ms : null;
   if (!data) $('#state').textContent = '読み込み中…';
   try {
-    const res = await fetch(`${RAW}${p.folder}/${d}.csv?v=${Math.floor(Date.now() / REFRESH_MS)}`);
-    if (res.status === 404) throw new Error(`${d}（${p.city}時間）の記録はまだありません`);
-    if (!res.ok) throw new Error(`読み込みに失敗しました（HTTP ${res.status}）`);
-    const reader = res.body.getReader(), chunks = []; let got = 0;
-    for (;;) {
-      const {done, value} = await reader.read(); if (done) break;
-      chunks.push(value); got += value.length;
-      if (!data) $('#state').textContent = `読み込み中… ${Math.round(got / 1024)} KB`;
-    }
+    let got = 0;
+    const texts = await Promise.all(ps.map(async x => {
+      const res = await fetch(`${RAW}${x.folder}/${d}.csv?v=${Math.floor(Date.now() / REFRESH_MS)}`);
+      if (res.status === 404) return null;  // 全パークでは、記録のあるパークだけで出す
+      if (!res.ok) throw new Error(`読み込みに失敗しました（HTTP ${res.status}）`);
+      const reader = res.body.getReader(), chunks = [];
+      for (;;) {
+        const {done, value} = await reader.read(); if (done) break;
+        chunks.push(value); got += value.length;
+        if (!data && p === park) $('#state').textContent = `読み込み中… ${Math.round(got / 1024)} KB`;
+      }
+      return new Blob(chunks).text();
+    }));
     if (p !== park || d !== date) return;
-    const plan = await planP;
+    if (texts.every(t => t == null)) throw new Error(`${d}（${p.city}時間）の記録はまだありません`);
+    const plan = (await planP).flat();
     if (p !== park || d !== date) return;
-    const next = build(parseCSV(await new Blob(chunks).text()), p.tz, d === ymd(p.tz), plan);
+    // 全パークでは、どのパークの行かを表す列（park）を足して1つの表にする
+    let rows = [];
+    texts.forEach((t, i) => {
+      if (t == null) return;
+      const r = parseCSV(t), head = r.shift() || [];
+      if (!p.parts) { rows = [head, ...r]; return; }
+      if (!rows.length) rows.push([...head, 'park']);
+      for (const x of r) if (x.length >= 8) rows.push([...x, ps[i].key]);
+    });
+    const next = build(rows, p.tz, d === ymd(p.tz), plan);
     if (!next) throw new Error('この日の記録は空です');
     const sameDay = data && data.key === p.key + d;
     data = next; data.key = p.key + d;
@@ -1071,7 +1129,7 @@ async function load() {
 }
 
 function selectPark(key) {
-  const p = PARKS.find(x => x.key === key) || PARKS[0];
+  const p = byKey.get(key) || PARKS[0];
   stop();
   park = p; store.park = p.key; save();
   date = ymd(p.tz); follow = true; data = null; live = true;

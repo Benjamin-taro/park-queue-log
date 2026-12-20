@@ -24,9 +24,10 @@ const MAP_CSS = `.m-land{fill:#efe6cf}.m-edge{fill:none;stroke:#b8a57e;stroke-wi
 .m-bldg{fill:#d6c19c}.m-ride{fill:#e5ac77}`;
 const LEVEL_COLOR = {l1: '#2fd0b3', l2: '#ffc23d', l3: '#ff7a4f', l4: '#ff5e9f', off: '#8a90a0'};
 // 人: 見えるように実物よりかなり大きくしている。引いて見るときは、さらに少し大きくする
-const P_SCALE = 1.4, QUEUE_MAX = 4000;
-// 歩く人は、園路の長さ7単位につき1人ぶん用意する（1,500〜6,000人）。園路の長いパークでも、混み具合が同じなら同じ密度に見える
-const WALK_PER = 7, WALK_MIN = 1500, WALK_MAX = 6000;
+const P_SCALE = 1.4, QUEUE_MAX = 10000;
+// 歩く人は、園路の長さ7単位につき1人ぶん用意する（1,500〜16,000人）。園路の長いパークでも、混み具合が同じなら同じ密度に見える。
+// 上限は、いくつものパークを並べた「全パーク」の地図に合わせてある
+const WALK_PER = 7, WALK_MIN = 1500, WALK_MAX = 16000;
 // 行列: 待ち1分あたりの人数と上限、2人並びの前後の間隔、横の間隔、園路の中心からの距離、
 // 折り返したときの列の間隔、折り返すまでの長さ
 const Q_PER_MIN = 1.2, Q_CAP = 150, Q_STEP = 2.4, Q_PAIR = 1.7, Q_SIDE = 4.5, Q_LANE = 4, Q_ROOM = 260;
@@ -448,7 +449,7 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
     const acc = []; let tot = 0;
     for (const w of walks) acc.push(tot += w.len);
     const nWalk = walks.length ? clamp(Math.round(tot / WALK_PER), WALK_MIN, WALK_MAX) : 0;
-    crowd = {walkMesh: peopleMesh(Math.max(nWalk, 1)), queueMesh: peopleMesh(QUEUE_MAX), walkers: [], busy: new Float32Array(gw * gh), gw, gh};
+    crowd = {walkMesh: peopleMesh(Math.max(nWalk, 1)), queueMesh: peopleMesh(QUEUE_MAX), walkers: [], busy: new Float32Array(gw * gh), cellPark: new Array(gw * gh), gw, gh};
     if (nWalk) {
       const pick = () => { const v = r() * tot; let lo = 0, hi = acc.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (acc[m] < v) lo = m + 1; else hi = m; } return walks[lo]; };
       crowd.walkers = Array.from({length: nWalk}, () => { const w = pick(); return {w, s: r() * w.len, dir: r() < 0.5 ? -1 : 1, v: 2.5 + r() * 3.5, lat: (r() - 0.5) * 4.6, seg: 0, ph: r() * 6.3, u: r(), f: 0}; });
@@ -472,6 +473,14 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
       col.userData.pin = gem.userData.pin = pin;
       el.addEventListener('click', e => { e.stopPropagation(); if (pin.key) onPick?.(pin.key); });
       pins.push(pin); g.add(grp);
+    });
+    // 「全パーク」の地図では、パークの名前を敷地の上の端に浮かべる
+    doc.querySelectorAll('[data-park]').forEach(a => {
+      const name = park.parts?.find(p => p.key === a.getAttribute('data-park'))?.tab;
+      if (!name) return;
+      const el = Object.assign(document.createElement('div'), {className: 'park3', textContent: name});
+      const label = new CSS2DObject(el); label.position.set(+a.getAttribute('cx'), 60, +a.getAttribute('cy'));
+      g.add(label);
     });
     return g;
   }
@@ -529,6 +538,14 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
         p.key = p.ids.join(' ');
         p.grp.visible = p.label.visible = p.ids.length > 0;
         p.nm.textContent = p.ids.length ? w.data.byId.get(p.ids[0]).name : '';
+        p.park = p.ids.length ? w.data.byId.get(p.ids[0]).park : undefined;
+      }
+      // 升目がどのパークにあるか（いちばん近い柱のパーク）。「全パーク」の地図では、人の多さをパークごとに決める
+      const has = pins.filter(p => p.ids.length);
+      for (let j = 0, n = 0; j < crowd.gh; j++) for (let i = 0; i < crowd.gw; i++, n++) {
+        let best = null, bd = Infinity;
+        for (const p of has) { const d = (p.x - i * BUSY_CELL) ** 2 + (p.z - j * BUSY_CELL) ** 2; if (d < bd) { bd = d; best = p; } }
+        crowd.cellPark[n] = best?.park;
       }
     }
     const s = w.data?.snaps[w.idx];
@@ -547,8 +564,15 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
     }
     // 歩く人の混み具合（升目ごとに、用意した人のうち何割を見せるか）は、パーク全体と近くの混み具合で決める。
     // 全体: ボードに出す「平均待ち」（営業中のアトラクションの平均）で、園内の人の多さが決まる。5分でほぼ無人、60分で最大。
-    // 近く: 待ち時間を距離で薄めて足し、全体の多さのうち、待ちの長いアトラクションのまわりへ人を寄せる。閉園中は誰も歩いていない
-    const busy = crowd.busy, near = [], all = s?.open && s.avg != null ? clamp((s.avg - 5) / 55, 0, 1) ** 0.8 : 0;
+    //       「全パーク」の地図では、パークごとの平均待ちで決める。営業していないパークには誰も歩いていない。
+    // 近く: 待ち時間を距離で薄めて足し、全体の多さのうち、待ちの長いアトラクションのまわりへ人を寄せる
+    const busy = crowd.busy, near = [], sum = new Map();
+    if (s) for (const [id, x] of s.v) {
+      const r = w.data.byId.get(id);
+      if (!x.open || !r || r.sr) continue;  // ボードの平均待ちと同じく、シングルライダーは数えない
+      const a = sum.get(r.park) || [0, 0]; a[0] += x.wait; a[1]++; sum.set(r.park, a);
+    }
+    const all = new Map([...sum].map(([k, [t, n]]) => [k, clamp((t / n - 5) / 55, 0, 1) ** 0.8]));
     busy.fill(0);
     if (s?.open) for (const p of pins) {
       const x = p.ids.length && s.v.get(p.ids[0]);
@@ -559,7 +583,8 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
       let b = 0;
       for (const [x, z, wt] of near) { const d2 = (x - cx) ** 2 + (z - cz) ** 2; if (d2 < 9 * BUSY_REACH ** 2) b += wt * Math.exp(-d2 / BUSY_REACH ** 2); }
       // アトラクションから離れた所は全体の多さの3割、待ちの長いアトラクションが集まる所はほぼ全体の多さのまま
-      busy[j * crowd.gw + i] = 0.03 + 0.9 * all * (0.3 + 0.7 * (1 - Math.exp(-b / 80)));
+      const n = j * crowd.gw + i, a = all.get(crowd.cellPark[n]);
+      busy[n] = a == null ? 0 : 0.03 + 0.9 * a * (0.3 + 0.7 * (1 - Math.exp(-b / 80)));
     }
     if (w.selected !== curSel) {
       curSel = w.selected;

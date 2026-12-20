@@ -3,6 +3,7 @@
   python3 tools/make_maps.py           # OpenStreetMap から取り直して作る
   python3 tools/make_maps.py --cached  # 前回取ったデータ（.cache/osm/）から作り直す
   python3 tools/make_maps.py mk epcot  # 名前を書いたパークだけ作る
+  python3 tools/make_maps.py --cached tokyo  # 同じリゾートのパークをまとめた地図（RESORTS）も、名前で選べる
 
 地図データは © OpenStreetMap contributors（ODbL）。ボードでは地図の隅と下の注記に出典を出している。
 一度作れば足りるので、5分おきの収集とは関係なく、手元で必要なときだけ実行する。
@@ -131,6 +132,16 @@ PARKS = {
     ]},
 }
 
+# 同じリゾートのパークを1枚に描いた地図（ボードの「全パーク」で使う）。parts のパークの地図を、同じ向き・同じ縮尺で並べる。
+# rotate: パークどうしが左右に並ぶように回す角度（度）。pack: パークが離れているリゾート（オーランドは数km）では、
+# 向きは実際のまま、敷地どうしのすき間がこの長さ（単位）になるまで寄せる。ないときは実際の位置のまま
+RESORTS = {
+    "tokyo": {"parts": ["tdl", "tds"], "rotate": -64},
+    "paris": {"parts": ["paris-park", "paris-adventure"], "rotate": -94},
+    "orlando": {"parts": ["mk", "epcot", "hs", "ak"], "rotate": -90, "pack": 160},
+    "anaheim": {"parts": ["dl", "dca"], "rotate": -90},
+}
+
 # 描く層（下から順）。タグからどの層に入れるかは layer() で決める
 WALK = ("footway", "pedestrian", "path", "steps", "living_street", "platform")
 LAYERS = ["grass", "wood", "sand", "rock", "water", "plaza", "stream", "path", "rail", "track", "bldg", "ride"]
@@ -230,36 +241,20 @@ def simplify(pts, eps):
     return simplify(pts[:at + 1], eps)[:-1] + simplify(pts[at:], eps)
 
 
-def make(key, park):
+gathered = {}
+def gather(key):
+    """パークの敷地・描く線・ピンの位置を、緯度経度のまま集める。同じ実行の中では一度だけ読む"""
+    if key in gathered: return gathered[key]
+    park = PARKS[key]
     got = fetch(key, park["boundary"])
     if not got:
-        return print(f"{key}: 前回のデータがないので飛ばしました")
+        print(f"{key}: 前回のデータがないので飛ばしました")
+        gathered[key] = None; return None
     els = got["elements"]
     by_ref = {e["type"][0] + str(e["id"]): e for e in els}
     edge = by_ref[park["boundary"]]
     poly = max(rings(edge), key=lambda r: len(r[0]))[0]  # relation のときは、いちばん大きい輪を敷地とする
-    lat0 = sum(p[0] for p in poly) / len(poly); lon0 = sum(p[1] for p in poly) / len(poly)
-    k = 111320 / M_PER_UNIT; kx = k * math.cos(math.radians(lat0))
-    a = math.radians(park["rotate"]); ca, sa = math.cos(a), math.sin(a)
-
-    def turn(p):
-        x, y = (p[1] - lon0) * kx, (lat0 - p[0]) * k
-        return x * ca - y * sa, x * sa + y * ca
-
-    edge_xy = [turn(p) for p in poly]
-    x0 = min(x for x, _ in edge_xy) - 20; y0 = min(y for _, y in edge_xy) - 20
-    w = max(x for x, _ in edge_xy) - x0 + 20; h = max(y for _, y in edge_xy) - y0 + 20
-
-    def xy(p):
-        x, y = turn(p); return round(x - x0), round(y - y0)
-
-    def d(pts, closed):
-        q = [(round(x), round(y)) for x, y in simplify([(x - x0, y - y0) for x, y in map(turn, pts)], EPS)]
-        steps = [f"{x - px} {y - py}" for (px, py), (x, y) in zip(q, q[1:]) if (x, y) != (px, py)]
-        if not steps: return ""
-        return f"M{q[0][0]} {q[0][1]}l" + " ".join(steps).replace(" -", "-") + ("z" if closed else "")
-
-    paths = {name: [] for name in LAYERS}
+    items = []
     for e in els:
         if e is edge or e["type"] == "node": continue
         t = e.get("tags", {})
@@ -268,9 +263,7 @@ def make(key, park):
         for pts, closed in rings(e):
             if len(pts) < 2 or not any(inside(p, poly) for p in pts[:: max(1, len(pts) // 20)] + pts[-1:]): continue
             if name not in ("path", "stream", "rail", "track") and not closed: continue
-            s = d(pts, closed)
-            if s: paths[name].append(s)
-
+            items.append((name, pts, closed))
     anchors = []
     for ref, *ids in park["pins"]:
         if isinstance(ref, tuple):
@@ -278,18 +271,70 @@ def make(key, park):
         else:
             pts = [q for r, _ in rings(by_ref[ref]) for q in r]
             p = (sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts))
-        x, y = xy(p)
-        anchors.append(f'<circle r="0" cx="{x}" cy="{y}" data-rides="{" ".join(map(str, ids))}"/>')
+        anchors.append((p, ids))
+    gathered[key] = {"key": key, "poly": poly, "items": items, "anchors": anchors,
+                     "c": (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))}
+    return gathered[key]
 
-    outline = d(poly, True)
+
+def render(key, groups, rotate, origin):
+    """集めたパーク（groups）を1枚の SVG にする。origin（緯度, 経度）を中心に rotate 度回し、パークごとに off だけずらす"""
+    lat0, lon0 = origin
+    k = 111320 / M_PER_UNIT; kx = k * math.cos(math.radians(lat0))
+    a = math.radians(rotate); ca, sa = math.cos(a), math.sin(a)
+
+    def turn(p, off=(0, 0)):
+        x, y = (p[1] - lon0) * kx, (lat0 - p[0]) * k
+        return x * ca - y * sa + off[0], x * sa + y * ca + off[1]
+
+    edge_xy = [turn(p, g.get("off", (0, 0))) for g in groups for p in g["poly"]]
+    x0 = min(x for x, _ in edge_xy) - 20; y0 = min(y for _, y in edge_xy) - 20
+    w = max(x for x, _ in edge_xy) - x0 + 20; h = max(y for _, y in edge_xy) - y0 + 20
+
+    def d(pts, closed, off):
+        q = [(round(x), round(y)) for x, y in simplify([(x - x0, y - y0) for x, y in (turn(p, off) for p in pts)], EPS)]
+        steps = [f"{x - px} {y - py}" for (px, py), (x, y) in zip(q, q[1:]) if (x, y) != (px, py)]
+        if not steps: return ""
+        return f"M{q[0][0]} {q[0][1]}l" + " ".join(steps).replace(" -", "-") + ("z" if closed else "")
+
+    one = len(groups) == 1
+    clips, layers, anchors, outlines, names = [], [], [], [], []
+    for g in groups:
+        off = g.get("off", (0, 0))
+        cid = f"clip-{key}" if one else f"clip-{key}-{g['key']}"
+        outline = d(g["poly"], True, off)
+        outlines.append(outline)
+        clips.append(f'<clipPath id="{cid}"><path d="{outline}"/></clipPath>')
+        paths = {name: [] for name in LAYERS}
+        for name, pts, closed in g["items"]:
+            s = d(pts, closed, off)
+            if s: paths[name].append(s)
+        layers += [f'<g clip-path="url(#{cid})">'] + [f'<path class="m-{name}" d="{"".join(ps)}"/>' for name, ps in paths.items() if ps] + ["</g>"]
+        for p, ids in g["anchors"]:
+            x, y = turn(p, off)
+            anchors.append(f'<circle r="0" cx="{round(x - x0)}" cy="{round(y - y0)}" data-rides="{" ".join(map(str, ids))}"/>')
+        if not one:
+            # パークの名前を出す位置: 敷地のいちばん上の部分の真ん中
+            pts = [turn(p, off) for p in g["poly"]]
+            top = min(y for _, y in pts); band = [x for x, y in pts if y < top + 0.12 * (max(y for _, y in pts) - top)]
+            names.append(f'<circle r="0" cx="{round((min(band) + max(band)) / 2 - x0)}" cy="{round(top - y0 + 40)}" data-park="{g['key']}"/>')
+
+    outline = "".join(outlines)
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {round(w)} {round(h)}">',
            "<!-- 地図データ © OpenStreetMap contributors (ODbL) https://www.openstreetmap.org/copyright -->",
-           f'<defs><clipPath id="clip-{key}"><path d="{outline}"/></clipPath></defs>',
-           f'<path class="m-land" d="{outline}"/>', f'<g clip-path="url(#clip-{key})">']
-    svg += [f'<path class="m-{name}" d="{"".join(ps)}"/>' for name, ps in paths.items() if ps]
-    svg += ["</g>", f'<path class="m-edge" d="{outline}"/>', '<g class="m-anchors">', *anchors, "</g>", "</svg>"]
+           f'<defs>{"".join(clips)}</defs>', f'<path class="m-land" d="{outline}"/>']
+    svg += layers + [f'<path class="m-edge" d="{outline}"/>', '<g class="m-anchors">', *anchors, "</g>"]
+    if names: svg += ['<g class="m-parks">', *names, "</g>"]
+    svg += ["</svg>"]
     os.makedirs(os.path.join(ROOT, "map"), exist_ok=True)
     open(os.path.join(ROOT, "map", key + ".svg"), "w").write("\n".join(svg) + "\n")
+    return len(anchors)
+
+
+def make(key, park):
+    g = gather(key)
+    if not g: return
+    n = render(key, [g], park["rotate"], g["c"])
 
     # 記録に出てくるのに地図に位置がないアトラクションを知らせる
     placed = {str(i) for _, *ids in park["pins"] for i in ids}
@@ -298,7 +343,45 @@ def make(key, park):
         for r in csv.DictReader(open(f, encoding="utf-8")):
             seen[r["ride_id"]] = r["ride_name"]
     missing = [f"{i} {n}" for i, n in seen.items() if i not in placed]
-    print(f"{key}: {len(anchors)} か所", f"／位置がないもの: {', '.join(missing)}" if missing else "")
+    print(f"{key}: {n} か所", f"／位置がないもの: {', '.join(missing)}" if missing else "")
+
+
+def gap_between(a, b):
+    """2つの輪（点の列）のすき間。重なっていれば 0"""
+    if inside(a[0], b) or inside(b[0], a): return 0
+    def seg(p, q, r):
+        (x, y), (x1, y1), (x2, y2) = p, q, r
+        dx, dy = x2 - x1, y2 - y1; L = dx * dx + dy * dy
+        t = 0 if not L else max(0, min(1, ((x - x1) * dx + (y - y1) * dy) / L))
+        return math.hypot(x - x1 - t * dx, y - y1 - t * dy)
+    return min(min(seg(p, q, r) for q, r in zip(b, b[1:] + b[:1])) for p in a)
+
+
+def make_resort(key, resort):
+    groups = [gather(k) for k in resort["parts"]]
+    if not all(groups): return print(f"{key}: パークの地図データが足りないので飛ばしました")
+    origin = (sum(g["c"][0] for g in groups) / len(groups), sum(g["c"][1] for g in groups) / len(groups))
+    for g in groups: g.pop("off", None)
+    if resort.get("pack"):
+        # 真ん中に近いパークから置く。次のパークは、実際にある向きへ、置いたパークとのすき間が pack になるまで離していく
+        k = 111320 / M_PER_UNIT; kx = k * math.cos(math.radians(origin[0]))
+        a = math.radians(resort["rotate"]); ca, sa = math.cos(a), math.sin(a)
+        def turn(p):
+            x, y = (p[1] - origin[1]) * kx, (origin[0] - p[0]) * k
+            return x * ca - y * sa, x * sa + y * ca
+        placed = []
+        for g in sorted(groups, key=lambda g: math.hypot(*turn(g["c"]))):
+            cx, cy = turn(g["c"]); r = math.hypot(cx, cy) or 1; ux, uy = cx / r, cy / r
+            ring = simplify([turn(p) for p in g["poly"]], 8)
+            t = 0
+            while True:
+                off = (ux * t - cx, uy * t - cy)
+                moved = [(x + off[0], y + off[1]) for x, y in ring]
+                if not placed or min(gap_between(moved, p) for p in placed) >= resort["pack"]: break
+                t += 10
+            g["off"] = off; placed.append(moved)
+    n = render(key, groups, resort["rotate"], origin)
+    print(f"{key}: {n} か所（{'・'.join(resort['parts'])}）")
 
 
 if __name__ == "__main__":
@@ -306,3 +389,6 @@ if __name__ == "__main__":
     for key, park in PARKS.items():
         if not only or key in only:
             make(key, park)
+    for key, resort in RESORTS.items():
+        if not only or key in only:
+            make_resort(key, resort)
