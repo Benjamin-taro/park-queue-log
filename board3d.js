@@ -43,6 +43,72 @@ const level = w => w <= 15 ? 'l1' : w <= 40 ? 'l2' : w <= 70 ? 'l3' : 'l4';
 const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const M_PER_UNIT = 0.5;  // 地図の 1 単位 = 0.5m（tools/make_maps.py と同じ）
+const WHITE = new THREE.Color('#ffffff');
+// 外形の範囲を文字にしたもの。高さで立てた建物と、地図の建物の層の同じ形を見分ける
+const boxKey = pts => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const q of pts) { a = Math.min(a, q.x); b = Math.min(b, q.y); c = Math.max(c, q.x); d = Math.max(d, q.y); } return `${Math.round(a)},${Math.round(b)},${Math.round(c)},${Math.round(d)}`; };
+// OpenStreetMap の色（#29afd1、blue など）。読めない書き方は使わない。ジオラマの色に合わせて少し明るくする
+const osmColor = s => {
+  if (!s) return null;
+  s = s.trim().toLowerCase().replace(/[\s_-]/g, '');
+  if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(s) && !(s in THREE.Color.NAMES)) return null;
+  return new THREE.Color(s).lerp(WHITE, 0.15);
+};
+// 屋根の向き: いちばん長い辺の向きを u とし、u と、それに直角な v の幅（L ≧ Wd）と真ん中 c を返す
+const roofAxes = pts => {
+  let best = 0, u = new THREE.Vector2(1, 0);
+  pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], d = q.clone().sub(p), l = d.length(); if (l > best) { best = l; u = d.divideScalar(l); } });
+  let v = new THREE.Vector2(-u.y, u.x);
+  const span = w => { let lo = Infinity, hi = -Infinity; for (const p of pts) { const t = p.dot(w); lo = Math.min(lo, t); hi = Math.max(hi, t); } return [lo, hi]; };
+  let [a0, a1] = span(u), [b0, b1] = span(v);
+  if (b1 - b0 > a1 - a0) { [u, v] = [v, u.clone().negate()]; [a0, a1] = span(u); [b0, b1] = span(v); }
+  const c = u.clone().multiplyScalar((a0 + a1) / 2).add(v.clone().multiplyScalar((b0 + b1) / 2));
+  return {u, v, c, L: a1 - a0, Wd: b1 - b0};
+};
+const RIDGE = {gabled: 1, saltbox: 1, gambrel: 1, round: 1, 'side_half-hipped': 1, hipped: 0, 'half-hipped': 0, mansard: 0};
+// 屋根の高さが書かれていないときの高さ（単位）。とがった屋根は高め、棟のある屋根は幅の3分の1ほど
+const defaultRoof = (roof, ax, total) => {
+  const big = Math.max(ax.L, ax.Wd);
+  if (roof in RIDGE) return Math.min(ax.Wd * 0.35, total * 0.5);
+  if (roof === 'dome') return Math.min(big * 0.5, total * 0.5);
+  if (roof === 'onion') return Math.min(big * 0.9, total * 0.6);
+  if (roof === 'pyramidal' || roof === 'cone') return Math.min(big * 0.8, total * 0.5);
+  return 0;
+};
+// 屋根: 壁の上端の輪から、形ごとの輪を重ねて面を張る。とがった屋根は真ん中の1点へ、棟のある屋根は棟の線へ寄せていく
+function roofGeometry(pts, roof, ax, z0, rh, color) {
+  const {u, c} = ax;
+  const toward = (p, q, t) => [p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t];
+  let target, prof;  // target(p): 輪が寄っていく先の点。prof: [寄せる割合, 高さの割合] の列
+  if (roof in RIDGE) {
+    const half = RIDGE[roof] ? ax.L / 2 : Math.max(0, (ax.L - ax.Wd) / 2);
+    target = p => { const t = Math.max(-half, Math.min(half, p.clone().sub(c).dot(u))); return c.clone().add(u.clone().multiplyScalar(t)); };
+    prof = roof === 'round' ? [[0.13, 0.5], [0.5, 0.87], [1, 1]] : roof === 'gambrel' || roof === 'mansard' ? [[0.25, 0.65], [1, 1]] : [[1, 1]];
+  } else {
+    target = () => c;
+    prof = roof === 'dome' ? [[0.08, 0.38], [0.29, 0.71], [0.62, 0.92], [1, 1]]
+      : roof === 'onion' ? [[-0.12, 0.15], [-0.05, 0.35], [0.3, 0.6], [0.7, 0.82], [1, 1]] : [[1, 1]];
+  }
+  const rings = [pts.map(p => [p.x, p.y, z0])];
+  for (const [t, z] of prof) rings.push(pts.map(p => [...toward(p, target(p), t), z0 + rh * z]));
+  const pos = [];
+  const same = (a, b) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6 && Math.abs(a[2] - b[2]) < 1e-6;
+  const tri = (a, b, d) => { if (!same(a, b) && !same(b, d) && !same(a, d)) pos.push(...a, ...b, ...d); };
+  for (let r = 0; r + 1 < rings.length; r++) {
+    const A = rings[r], B = rings[r + 1];
+    for (let i = 0; i < pts.length; i++) {
+      const j = (i + 1) % pts.length;
+      tri(A[i], A[j], B[j]); tri(A[i], B[j], B[i]);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  const col = new Float32Array(pos.length);
+  for (let i = 0; i < col.length; i += 3) col.set([color.r, color.g, color.b], i);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
 const viewBox = svg => svg.match(/viewBox="0 0 (\d+) (\d+)"/).slice(1).map(Number);
 const pip = (pts, x, y) => {
   let c = false;
@@ -264,23 +330,93 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
   const baseGeo = new THREE.CylinderGeometry(13, 14, 2.4, 28);
   const levelMats = Object.fromEntries(Object.entries(LEVEL_COLOR).map(([k, c]) => [k, new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: 0.3, roughness: 0.35, metalness: 0.1})]));
   const baseMat = new THREE.MeshStandardMaterial({color: '#ffffff', roughness: 0.5});
-  const personGeo = (() => {
-    const body = new THREE.CapsuleGeometry(0.9, 1.8, 2, 6).toNonIndexed(); body.translate(0, 1.8, 0);
-    const head = new THREE.SphereGeometry(0.8, 8, 6).toNonIndexed(); head.translate(0, 4.3, 0);
-    const g = mergeGeometries([body, head]); body.dispose(); head.dispose(); return g;
-  })();
+  // 人の形。体（服）・ズボン・頭（肌）・髪は全員にあり、カチューシャ（リボン・ネコ耳）・帽子・風船は一部の人だけが持つ。
+  // 足もとが y = 0、頭のてっぺんが y ≒ 5.1。耳が2つ丸く付いたカチューシャはディズニーの商標の形なので作らない
+  const part = (geo, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rz = 0) => {
+    const g = geo.index ? geo.toNonIndexed() : geo; if (g !== geo) geo.dispose();
+    g.scale(sx, sy, sz); if (rz) g.rotateZ(rz); g.translate(x, y, z); return g;
+  };
+  const merge = (...gs) => { const g = mergeGeometries(gs); gs.forEach(x => x.dispose()); return g; };
+  const bodyGeo = part(new THREE.CapsuleGeometry(0.9, 1.8, 2, 6), 0, 1.8, 0);
+  const pantsGeo = merge(part(new THREE.SphereGeometry(0.94, 8, 3, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0, 0.9, 0),
+    part(new THREE.CylinderGeometry(0.94, 0.94, 0.8, 8, 1, true), 0, 1.3, 0));
+  const headGeo = part(new THREE.SphereGeometry(0.8, 8, 6), 0, 4.3, 0);
+  const hairGeo = part(new THREE.SphereGeometry(0.86, 8, 3, 0, Math.PI * 2, 0, Math.PI * 0.52), 0, 4.32, -0.04);
+  const band = () => part(new THREE.TorusGeometry(0.9, 0.09, 4, 10, Math.PI), 0, 4.3, 0);
+  const ACC_GEOS = [
+    // 小物は、引いて見ても分かるように実物より大きめにしてある
+    merge(band(), part(new THREE.SphereGeometry(0.48, 6, 4), 0.02, 5.4, 0, 1, 0.75, 0.5, 0.4),     // リボンのカチューシャ
+      part(new THREE.SphereGeometry(0.48, 6, 4), 0.82, 5.12, 0, 1, 0.75, 0.5, -0.4), part(new THREE.SphereGeometry(0.2, 5, 4), 0.42, 5.27, 0)),
+    merge(band(), part(new THREE.ConeGeometry(0.36, 0.85, 4), -0.6, 5.35, 0, 1, 1, 0.6, 0.5),      // ネコ耳のカチューシャ
+      part(new THREE.ConeGeometry(0.36, 0.85, 4), 0.6, 5.35, 0, 1, 1, 0.6, -0.5)),
+    merge(part(new THREE.SphereGeometry(0.9, 8, 3, 0, Math.PI * 2, 0, Math.PI * 0.5), 0, 4.42, 0),  // 帽子（キャップ）
+      part(new THREE.BoxGeometry(1.1, 0.07, 0.75), 0, 4.45, 0.85)),
+    merge(part(new THREE.SphereGeometry(1, 8, 6), 1.3, 8.9, 0, 1, 1.15, 1),                         // 風船
+      part(new THREE.CylinderGeometry(0.05, 0.05, 5.4, 3), 1.15, 5.1, 0, 1, 1, 1, 0.03)),
+  ];
+  const ACC_SHARE = [0.16, 0.11, 0.1, 0.07];  // 持つ人の割合のめやす（入れ物の大きさに使う）
   const personMat = new THREE.MeshStandardMaterial({roughness: 0.7});
+  const colorsOf = a => a.map(c => new THREE.Color(c));
+  const SKIN = colorsOf(['#f6d5b8', '#f1c7a5', '#e0ac80', '#c68a5e', '#9c6644', '#6f4a33']);
+  const HAIR = colorsOf(['#1f1b18', '#2b2220', '#3b2a20', '#5a3d2b', '#8a5a36', '#c9a26b', '#d8c39a', '#9a9a9a']);
+  const PANTS = colorsOf(['#2f4a7a', '#3a3f4b', '#24324f', '#6b5b45', '#bfae8e', '#1f1f24', '#4f6d8f', '#7a4f6d']);
+  const ACC_COLORS = [colorsOf(['#ff4f8b', '#e8344e', '#ff9ec4', '#b07cff', '#ffd43b', '#ffffff', '#1b1b1f']),
+    colorsOf(['#1b1b1f', '#ff9ec4', '#ffffff', '#b07cff', '#ff922b']), colorsOf(['#e8344e', '#2f6fdb', '#1b1b1f', '#ffffff', '#2b8a3e']),
+    colorsOf(['#ff6b6b', '#ffd43b', '#4dabf7', '#b197fc', '#69db7c', '#ff922b', '#f783ac'])];
+  // ひとりずつの見た目。決まった順に並べておき、歩く人は番号で、並ぶ人は柱と列の番号で選ぶ（動いても同じ人は同じ見た目）
+  const LOOKS = (() => {
+    const r = rng(20261221), of = a => a[Math.floor(r() * a.length)];
+    return Array.from({length: 1024}, () => {
+      const kid = r() < 0.18, x = r();
+      const acc = x < 0.16 ? 0 : x < 0.27 ? 1 : x < 0.37 ? 2 : -1;
+      const balloon = r() < (kid ? 0.25 : 0.03);
+      return {k: kid ? 0.72 : 0.94 + r() * 0.12, skin: of(SKIN), hair: of(HAIR), pants: of(PANTS),
+        acc, accC: acc >= 0 ? of(ACC_COLORS[acc]) : null, balloon, balC: of(ACC_COLORS[3])};
+    });
+  })();
   const personColors = PEOPLE_COLORS.map(c => new THREE.Color(c));
   // 行列に並ぶ人の服は、柱と同じ混み具合の色にする（少しだけ元の服の色を混ぜて、ひとりずつ違って見せる）。
   // 列の長さと色で、どこがどのくらい混んでいるかが人からも読める
   const queueColors = Object.fromEntries(Object.entries(LEVEL_COLOR).map(([k, c]) => [k, personColors.map(pc => new THREE.Color(c).lerp(pc, 0.25))]));
-  const shared = new Set([colGeo, gemGeo, baseGeo, personGeo, personMat, baseMat, ...Object.values(levelMats)]);
-  const peopleMesh = n => {
-    const m = new THREE.InstancedMesh(personGeo, personMat, n), a = m.instanceMatrix.array;
-    for (let i = 0; i < n; i++) { a[i * 16] = a[i * 16 + 5] = a[i * 16 + 10] = P_SCALE; a[i * 16 + 15] = 1; m.setColorAt(i, personColors[(i * 7) % personColors.length]); }
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    m.frustumCulled = false; m.count = 0;
-    return m;
+  const shared = new Set([colGeo, gemGeo, baseGeo, bodyGeo, pantsGeo, headGeo, hairGeo, ...ACC_GEOS, personMat, baseMat, ...Object.values(levelMats)]);
+  // 人の集まり。体・ズボン・頭・髪は同じ並びなので、置き場所（instanceMatrix）を体と共有し、色だけを別に持つ。
+  // 小物は持つ人だけを前から詰めて描く
+  const peopleSet = n => {
+    const mk = (geo, cap) => {
+      const m = new THREE.InstancedMesh(geo, personMat, cap);
+      m.setColorAt(0, WHITE);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = false; m.count = 0;
+      return m;
+    };
+    const body = mk(bodyGeo, n);
+    const twins = [pantsGeo, headGeo, hairGeo].map(geo => { const m = mk(geo, n); m.instanceMatrix = body.instanceMatrix; return m; });
+    const acc = ACC_GEOS.map((geo, k) => mk(geo, Math.ceil(n * ACC_SHARE[k] * 1.6) + 32));
+    const group = new THREE.Group(); group.add(body, ...twins, ...acc);
+    return {group, body, twins, acc, n: 0, na: [0, 0, 0, 0]};
+  };
+  const setC = (m, i, c) => { const a = m.instanceColor.array; a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; };
+  const place = (m, i, x, y, z, s) => { const a = m.instanceMatrix.array, o = i * 16; a[o] = a[o + 5] = a[o + 10] = s; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; };
+  const putAcc = (set, k, x, y, z, s, c) => {
+    const m = set.acc[k], j = set.na[k];
+    if (j >= m.instanceColor.count) return;
+    set.na[k]++; place(m, j, x, y, z, s); setC(m, j, c);
+  };
+  // 人をひとり置く。s は大きさ（子どもは小さく）、shirt は服の色
+  const putPerson = (set, x, y, z, s, look, shirt) => {
+    const i = set.n;
+    if (i >= set.body.instanceColor.count) return;
+    set.n++; s *= look.k;
+    place(set.body, i, x, y, z, s);
+    setC(set.body, i, shirt); setC(set.twins[0], i, look.pants); setC(set.twins[1], i, look.skin); setC(set.twins[2], i, look.hair);
+    if (look.acc >= 0) putAcc(set, look.acc, x, y, z, s, look.accC);
+    if (look.balloon) putAcc(set, 3, x, y, z, s, look.balC);
+  };
+  const flushPeople = set => {
+    for (const m of [set.body, ...set.twins]) { m.count = set.n; m.instanceColor.needsUpdate = true; }
+    set.body.instanceMatrix.needsUpdate = true;
+    set.acc.forEach((m, k) => { m.count = set.na[k]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
+    set.n = 0; set.na.fill(0);
   };
 
   // ── 状態 ───────────────────────────────────────────
@@ -357,6 +493,62 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
     }
   }
 
+  // OpenStreetMap の高さ（Simple 3D Buildings）で建物を立てる。地図の <defs> の中の m-3d に、建物ごとの外形と
+  // data-h（高さ m。屋根を含む）・data-mh（下端 m）・data-roof（屋根の形）・data-rh（屋根の高さ m）・data-c / data-rc（壁と屋根の色）がある。
+  // data-h="0" は、部品（塔など）に分けて立てるので輪郭は立てない建物。返すのは、立てた（立てない印も含む）外形の範囲の集まり
+  function realBuildings(svgText, W, H, inLand, g) {
+    const skip = new Set();
+    const src = svgText.match(/<g class="m-3d">([\s\S]*?)<\/g>/);
+    if (!src) return skip;
+    const parsed = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><g transform="scale(1,-1)">${src[1]}</g></svg>`);
+    const U = 1 / M_PER_UNIT, geos = [];
+    for (const path of parsed.paths) {
+      const at = k => path.userData.node.getAttribute(k);
+      const shapes = path.toShapes();
+      for (const sh of shapes) skip.add(boxKey(sh.getPoints()));
+      const top = +at('data-h') * U;
+      if (!top) continue;
+      const bottom = (+at('data-mh') || 0) * U, given = at('data-roof');
+      const wall = osmColor(at('data-c')) || new THREE.Color(at('data-ride') ? '#f2b884' : '#f3e5cb');
+      for (const sh of shapes) {
+        const pts = sh.getPoints();
+        if (pts.length > 1 && pts[0].equals(pts[pts.length - 1])) pts.pop();
+        if (pts.length < 3) continue;
+        const area = Math.abs(THREE.ShapeUtils.area(pts));
+        if (area < 4) continue;
+        const cx = pts.reduce((a, q) => a + q.x, 0) / pts.length, cy = pts.reduce((a, q) => a + q.y, 0) / pts.length;
+        if (!inLand(cx, cy)) continue;
+        const ax = roofAxes(pts), total = top - bottom;
+        if (total <= 0) continue;
+        // 屋根の形が書かれていない細長い建物（高さが短い辺の1.5倍以上）は、城の塔のような、とがった屋根の塔とみなす。
+        // 細いほど屋根を高くし、とても細いものは尖塔にする
+        const slim = total / Math.max(ax.Wd, 1), tower = !given && slim >= 1.5;
+        const roof = given || (tower ? 'pyramidal' : 'flat');
+        const roofC = osmColor(at('data-rc')) || (roof === 'flat' ? wall.clone().lerp(WHITE, 0.25) : new THREE.Color(tower ? '#8fa6c9' : '#c98f6b'));
+        let rh = at('data-rh') != null ? +at('data-rh') * U : tower ? total * clamp((slim - 1.5) / 4, 0.25, 0.85) : roof === 'flat' ? 0 : defaultRoof(roof, ax, total);
+        rh = Math.min(rh, total * 0.85);
+        const walls = new THREE.ExtrudeGeometry(sh, {depth: Math.max(0.5, total - rh), bevelEnabled: false, curveSegments: 1});
+        walls.translate(0, 0, bottom); walls.deleteAttribute('uv');
+        // 面の組 0 が上下のふた、1 が壁。平らな屋根なら、ふたを屋根の色にする
+        const col = new Float32Array(walls.attributes.position.count * 3);
+        for (const gr of walls.groups) {
+          const c = gr.materialIndex === 0 && roof === 'flat' ? roofC : wall;
+          for (let i = gr.start; i < gr.start + gr.count; i++) col.set([c.r, c.g, c.b], i * 3);
+        }
+        walls.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        geos.push(walls);
+        if (rh > 0) geos.push(roofGeometry(pts, roof, ax, bottom + total - rh, rh, roofC));
+      }
+    }
+    if (geos.length) {
+      const geo = mergeGeometries(geos); geos.forEach(x => x.dispose());
+      geo.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, envMat(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.8, side: THREE.DoubleSide})));
+      m.castShadow = m.receiveShadow = true; g.add(m);
+    }
+    return skip;
+  }
+
   function buildWorld(svgText, tex) {
     const [W, H] = viewBox(svgText);
     R = Math.hypot(W, H) / 2; mapW = W; mapH = H;
@@ -369,7 +561,7 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
       const cls = path.userData.node.getAttribute?.('class');
       if (cls) (layer[cls] ||= []).push(path);
     }
-    const shapesOf = cls => (layer[cls] || []).flatMap(p => SVGLoader.createShapes(p));
+    const shapesOf = cls => (layer[cls] || []).flatMap(p => p.toShapes());
     const lay = geo => { geo.rotateX(-Math.PI / 2); return geo; };
     const r = rng(park.key.length * 97 + 5);
 
@@ -386,12 +578,15 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
     slab.receiveShadow = true;
     g.add(slab);
 
-    // 建物: 形を押し出す。高さは実物ではなく見た目のための作りもの（大きい建物ほど少し高い）
+    // 建物（OpenStreetMap に高さがあるもの）: 実際の高さ・屋根の形・色で立てる。立てた建物の外形は skip に入れ、下の作りものでは立てない
+    const skip = realBuildings(svgText, W, H, inLand, g);
+
+    // 建物（高さがないもの）: 形を押し出す。高さは実物ではなく見た目のための作りもの（大きい建物ほど少し高い）
     const extrude = (cls, base, vary, color) => {
       const geos = [];
       shapesOf(cls).forEach((sh, i) => {
         const pts = sh.getPoints();
-        if (pts.length < 3) return;
+        if (pts.length < 3 || skip.has(boxKey(pts))) return;
         const area = Math.abs(THREE.ShapeUtils.area(pts));
         if (area < 25) return;
         const cx = pts.reduce((a, q) => a + q.x, 0) / pts.length, cy = pts.reduce((a, q) => a + q.y, 0) / pts.length;
@@ -471,12 +666,12 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
     const acc = []; let tot = 0;
     for (const w of walks) acc.push(tot += w.len);
     const nWalk = walks.length ? clamp(Math.round(tot / WALK_PER), WALK_MIN, WALK_MAX) : 0;
-    crowd = {walkMesh: peopleMesh(Math.max(nWalk, 1)), queueMesh: peopleMesh(QUEUE_MAX), walkers: [], busy: new Float32Array(gw * gh), cellPark: new Array(gw * gh), gw, gh};
+    crowd = {walk: peopleSet(Math.max(nWalk, 1)), queue: peopleSet(QUEUE_MAX), walkers: [], busy: new Float32Array(gw * gh), cellPark: new Array(gw * gh), gw, gh};
     if (nWalk) {
       const pick = () => { const v = r() * tot; let lo = 0, hi = acc.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (acc[m] < v) lo = m + 1; else hi = m; } return walks[lo]; };
       crowd.walkers = Array.from({length: nWalk}, () => { const w = pick(); return {w, s: r() * w.len, dir: r() < 0.5 ? -1 : 1, v: 2.5 + r() * 3.5, lat: (r() - 0.5) * 4.6, seg: 0, ph: r() * 6.3, u: r(), f: 0}; });
     }
-    g.add(crowd.walkMesh, crowd.queueMesh);
+    g.add(crowd.walk.group, crowd.queue.group);
 
     // 待ち時間の柱: 地図の <circle data-rides> の位置に立てる。どのアトラクションを出すかは記録を読んでから決める
     const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
@@ -658,9 +853,10 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
     const ps = P_SCALE * clamp(camera.position.distanceTo(controls.target) / 800, 1, 2.6);  // 引いて見るときは人を大きくする
     const k = reduceMotion ? 1 : 1 - Math.exp(-dt * 1.2);
     // 行列: 先頭（アトラクションのそば）へ少しずつ進み、先頭の2人はアトラクションに入って最後尾に回る
-    const qa = crowd.queueMesh.instanceMatrix.array, qc = crowd.queueMesh.instanceColor.array, at = {x: 0, z: 0, tx: 0, tz: 0};
-    let n = 0;
+    const at = {x: 0, z: 0, tx: 0, tz: 0};
+    let n = 0, pi = 0;
     for (const p of pins) {
+      pi++;
       const q = p.q;
       q.n += (q.target - q.n) * k;
       const m = Math.min(Math.round(q.n), QUEUE_MAX - n);
@@ -670,17 +866,14 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
         let a = (i >> 1) * Q_STEP - sh; if (a < 0) a += span;
         const lane = Math.floor(a / q.room), u = a - lane * q.room;
         walkAt(q.w, q.s0 + q.dir * (lane % 2 ? q.room - u : u), at);
-        const lat = q.side * (Q_SIDE + lane * Q_LANE + (i & 1) * Q_PAIR), o = n * 16, c = cols[i % cols.length];
-        qc[n * 3] = c.r; qc[n * 3 + 1] = c.g; qc[n * 3 + 2] = c.b; n++;
-        qa[o] = qa[o + 5] = qa[o + 10] = ps;
-        qa[o + 12] = at.x - at.tz * lat; qa[o + 13] = 0; qa[o + 14] = at.z + at.tx * lat;
+        const lat = q.side * (Q_SIDE + lane * Q_LANE + (i & 1) * Q_PAIR);
+        putPerson(crowd.queue, at.x - at.tz * lat, 0, at.z + at.tx * lat, ps, LOOKS[(pi * 131 + i) % LOOKS.length], cols[i % cols.length]); n++;
       }
     }
-    crowd.queueMesh.count = n; crowd.queueMesh.instanceMatrix.needsUpdate = true; crowd.queueMesh.instanceColor.needsUpdate = true;
+    flushPeople(crowd.queue);
     // 歩く人: 園路を行ったり来たりする。混んでいる所に入ると現れ、空いている所へ出ると消える（ひとりずつ決まった「現れやすさ」u を持つ）
     // 見えている人だけを前から詰めて描く。服の色はひとりずつ決まっている
-    const wa = crowd.walkMesh.instanceMatrix.array, wc = crowd.walkMesh.instanceColor.array, busy = crowd.busy, kf = reduceMotion ? 1 : 1 - Math.exp(-dt * 1.5);
-    let nw = 0;
+    const busy = crowd.busy, kf = reduceMotion ? 1 : 1 - Math.exp(-dt * 1.5);
     for (let i = 0; i < crowd.walkers.length; i++) {
       const h = crowd.walkers[i], w = h.w, c = w.cum;
       if (!reduceMotion) {
@@ -696,13 +889,9 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
       const gi = clamp(Math.round(x / BUSY_CELL), 0, crowd.gw - 1), gj = clamp(Math.round(z / BUSY_CELL), 0, crowd.gh - 1);
       h.f += ((h.u < busy[gj * crowd.gw + gi] ? 1 : 0) - h.f) * kf;
       if (h.f < 0.02) continue;
-      const o = nw * 16, pc = personColors[i % personColors.length];
-      wa[o] = wa[o + 5] = wa[o + 10] = ps * h.f;
-      wa[o + 12] = x; wa[o + 13] = reduceMotion ? 0 : Math.abs(Math.sin(t * 9 + h.ph)) * 0.7; wa[o + 14] = z;
-      wc[nw * 3] = pc.r; wc[nw * 3 + 1] = pc.g; wc[nw * 3 + 2] = pc.b;
-      nw++;
+      putPerson(crowd.walk, x, reduceMotion ? 0 : Math.abs(Math.sin(t * 9 + h.ph)) * 0.7, z, ps * h.f, LOOKS[i % LOOKS.length], personColors[i % personColors.length]);
     }
-    crowd.walkMesh.count = nw; crowd.walkMesh.instanceMatrix.needsUpdate = true; crowd.walkMesh.instanceColor.needsUpdate = true;
+    flushPeople(crowd.walk);
   }
 
   const clock = new THREE.Clock(), tmp = new THREE.Vector3();

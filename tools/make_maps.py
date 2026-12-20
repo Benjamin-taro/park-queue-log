@@ -11,7 +11,7 @@
 地図データは © OpenStreetMap contributors（ODbL）。ボードでは地図の隅と下の注記に出典を出している。
 一度作れば足りるので、5分おきの収集とは関係なく、手元で必要なときだけ実行する。
 """
-import csv, glob, json, math, os, sys, time, urllib.parse, urllib.request
+import csv, glob, html, json, math, os, sys, time, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache", "osm")
@@ -147,6 +147,31 @@ RESORTS = {
 
 # 描く層（下から順）。タグからどの層に入れるかは layer() で決める
 WALK = ("footway", "pedestrian", "path", "steps", "living_street", "platform")
+# 3D の建物に使うタグ（OpenStreetMap の Simple 3D Buildings）。高さはメートルのまま SVG に書き、ボードの 3D が読む
+ROOFS = {"flat", "gabled", "hipped", "half-hipped", "side_half-hipped", "saltbox", "gambrel", "mansard", "round",
+         "pyramidal", "cone", "dome", "onion", "skillion"}
+LEVEL_M = 3.0      # 階数しかないときの1階あたりの高さ
+
+
+def num(v):
+    """「12」「12 m」「12.5m」を数にする。読めなければ None"""
+    try: return float(str(v).strip().lower().replace(",", ".").removesuffix("m").split()[0])
+    except (ValueError, IndexError, AttributeError): return None
+
+
+def solid_of(t):
+    """建物の 3D のタグを、高さ（m）・下端・屋根の形・屋根の高さ・色にまとめる。高さも階数もなければ None"""
+    h, lv = num(t.get("height")), num(t.get("building:levels"))
+    rh = num(t.get("roof:height"))
+    if rh is None and num(t.get("roof:levels")) is not None: rh = num(t.get("roof:levels")) * LEVEL_M
+    if h is None and lv is not None: h = lv * LEVEL_M + (rh or 0)
+    if h is None: return None
+    mh = num(t.get("min_height"))
+    if mh is None and num(t.get("building:min_level")) is not None: mh = num(t.get("building:min_level")) * LEVEL_M
+    roof = t.get("roof:shape") if t.get("roof:shape") in ROOFS else None   # None: 書かれていない（3D が形から決める）
+    return {"h": h, "mh": mh or 0, "roof": roof, "rh": rh, "c": t.get("building:colour"), "rc": t.get("roof:colour")}
+
+
 LAYERS = ["grass", "wood", "sand", "rock", "water", "plaza", "stream", "path", "rail", "track", "bldg", "ride"]
 
 
@@ -288,16 +313,38 @@ def gather(key):
     by_ref = {e["type"][0] + str(e["id"]): e for e in els}
     edge = by_ref[park["boundary"]]
     poly = max(rings(edge), key=lambda r: len(r[0]))[0]  # relation のときは、いちばん大きい輪を敷地とする
-    items = []
+    items, blds, parts = [], [], []
     for e in els:
         if e is edge or e["type"] == "node": continue
         t = e.get("tags", {})
         name = layer(t, "attraction" in t or t.get("tourism") == "attraction")
         if not name: continue
+        kept = []
         for pts, closed in rings(e):
             if len(pts) < 2 or not any(inside(p, poly) for p in pts[:: max(1, len(pts) // 20)] + pts[-1:]): continue
             if name not in ("path", "stream", "rail", "track") and not closed: continue
-            items.append((name, pts, closed))
+            items.append((name, pts, closed)); kept.append(pts)
+        if kept and name in ("bldg", "ride"):
+            outer = max(kept, key=len)
+            rec = {"rings": kept, "outer": outer, "ride": name == "ride", "s": solid_of(t),
+                   "c": (sum(p[0] for p in outer) / len(outer), sum(p[1] for p in outer) / len(outer))}
+            (parts if "building:part" in t else blds).append(rec)
+    # 3D の建物。部品（building:part）を持つ建物は、部品だけを立てて、建物の輪郭は立てない（Simple 3D Buildings の決まり）。
+    # 高さのない部品は、同じ建物のほかの部品のうち、いちばん低い高さにする（城の土台のように、塔のあいだを埋める部分が多いため）。
+    # ほかの部品にも高さがなければ建物の高さ、それもなければ 8m にする
+    solids = []
+    for b in blds:
+        inner = [q for q in parts if inside(q["c"], b["outer"])]
+        known = [q["s"]["h"] for q in inner if q["s"]]
+        for q in inner:
+            if q["s"]: continue
+            if known: q["s"] = {"h": min(known), "mh": 0, "roof": None, "rh": None, "c": None, "rc": None}
+            elif b["s"]: q["s"] = dict(b["s"], mh=0, roof=None, rh=None)
+        if inner: solids.append(dict(b, s={"h": 0}))   # 立てない印。3D はこの輪郭の作りものの建物も立てない
+        elif b["s"]: solids.append(b)
+    for q in parts:
+        if not q["s"]: q["s"] = {"h": 8, "mh": 0, "roof": None, "rh": None, "c": None, "rc": None}
+        solids.append(q)
     anchors = []
     for ref, *ids in park["pins"]:
         if isinstance(ref, tuple):
@@ -306,7 +353,7 @@ def gather(key):
             pts = [q for r, _ in rings(by_ref[ref]) for q in r]
             p = (sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts))
         anchors.append((p, ids))
-    gathered[key] = {"key": key, "poly": poly, "items": items, "anchors": anchors, "wc": toilets(key, poly),
+    gathered[key] = {"key": key, "poly": poly, "items": items, "solids": solids, "anchors": anchors, "wc": toilets(key, poly),
                      "c": (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))}
     return gathered[key]
 
@@ -332,7 +379,7 @@ def render(key, groups, rotate, origin):
         return f"M{q[0][0]} {q[0][1]}l" + " ".join(steps).replace(" -", "-") + ("z" if closed else "")
 
     one = len(groups) == 1
-    clips, layers, anchors, outlines, names, wcs = [], [], [], [], [], []
+    clips, layers, anchors, outlines, names, wcs, solids = [], [], [], [], [], [], []
     for g in groups:
         off = g.get("off", (0, 0))
         cid = f"clip-{key}" if one else f"clip-{key}-{g['key']}"
@@ -343,6 +390,19 @@ def render(key, groups, rotate, origin):
         for name, pts, closed in g["items"]:
             s = d(pts, closed, off)
             if s: paths[name].append(s)
+        for b in g["solids"]:  # 3D の建物。2D の地図には描かない（<defs> の中に置く）。高さはメートル
+            ds = "".join(d(pts, True, off) for pts in b["rings"])
+            if not ds: continue
+            sd = b["s"]
+            at = [f'data-h="{sd["h"]:g}"']
+            if sd["h"]:
+                if sd["mh"]: at.append(f'data-mh="{sd["mh"]:g}"')
+                if sd["roof"]: at.append(f'data-roof="{sd["roof"]}"')
+                if sd["rh"] is not None: at.append(f'data-rh="{sd["rh"]:g}"')
+                for ck in ("c", "rc"):
+                    if sd.get(ck): at.append(f'data-{ck}="{html.escape(sd[ck].strip(), quote=True)}"')
+                if b["ride"]: at.append('data-ride="1"')
+            solids.append(f'<path d="{ds}" {" ".join(at)}/>')
         layers += [f'<g clip-path="url(#{cid})">'] + [f'<path class="m-{name}" d="{"".join(ps)}"/>' for name, ps in paths.items() if ps] + ["</g>"]
         for p, ids in g["anchors"]:
             x, y = turn(p, off)
@@ -359,7 +419,7 @@ def render(key, groups, rotate, origin):
     outline = "".join(outlines)
     svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {round(w)} {round(h)}">',
            "<!-- 地図データ © OpenStreetMap contributors (ODbL) https://www.openstreetmap.org/copyright -->",
-           f'<defs>{"".join(clips)}</defs>', f'<path class="m-land" d="{outline}"/>']
+           f'<defs>{"".join(clips)}' + (f'<g class="m-3d">{"".join(solids)}</g>' if solids else "") + "</defs>", f'<path class="m-land" d="{outline}"/>']
     svg += layers + [f'<path class="m-edge" d="{outline}"/>', '<g class="m-anchors">', *anchors, "</g>"]
     if wcs: svg += ['<g class="m-wc">', *wcs, "</g>"]
     if names: svg += ['<g class="m-parks">', *names, "</g>"]
