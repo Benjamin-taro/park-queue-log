@@ -29,6 +29,8 @@ header{background:var(--top);color:#fff}
 .brand{font-weight:800;font-size:17px;margin:0}
 .qt{margin-left:auto;font-size:14px;font-weight:700;text-decoration:none;background:#fff;color:var(--top);padding:6px 12px;border-radius:99px}
 .qt:hover,.qt:focus-visible{background:#ffe9ee}
+.an{font-size:14px;font-weight:700;text-decoration:none;background:rgba(255,255,255,.12);padding:6px 12px;border-radius:99px}
+.an:hover,.an:focus-visible{background:rgba(255,255,255,.22)}
 /* パークのタブは都市ごとにまとめ、都市名の横に現地の時刻を出す。狭い画面では横にスクロールする */
 nav{display:flex;gap:8px 18px;padding-bottom:12px}
 @media(min-width:1200px){nav{flex-wrap:wrap}}
@@ -197,6 +199,8 @@ main{padding-block:16px 40px}
 .sheet>*{flex:none}
 .sheet[hidden]{display:none}
 .sheet .ride{box-shadow:0 10px 28px -8px rgba(0,0,0,.5);opacity:1}  /* 地図の上では休止でも薄くしない（下の地図が透けて読みにくい） */
+.sheet .anr{display:block;background:var(--card);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:700;text-decoration:none;box-shadow:0 10px 28px -8px rgba(0,0,0,.5)}
+.sheet .anr:hover,.sheet .anr:focus-visible{background:color-mix(in srgb,var(--acc) 10%,var(--card))}
 .sheet .x{position:sticky;top:0;z-index:1;align-self:flex-end;min-height:36px;padding:0 12px;font-size:14px}
 .shot{position:relative;margin:0;border-radius:16px;overflow:hidden;background:var(--line);aspect-ratio:16/9;max-height:30vh;box-shadow:0 10px 28px -8px rgba(0,0,0,.5)}
 .shot img{display:block;width:100%;height:100%;object-fit:cover}
@@ -240,6 +244,7 @@ footer li{margin:4px 0}
   <div class="band"><div class="wrap">
     <div class="bar">
       <p class="brand">パーク待ち時間ボード</p>
+      <a class="an" id="anLink" href="analysis.html">曜日・時刻の分析</a>
       <a class="qt" href="https://queue-times.com/" rel="noopener">Powered by Queue-Times.com</a>
     </div>
     <nav class="scroll" id="tabs" aria-label="パーク"></nav>
@@ -917,7 +922,10 @@ function renderSheet() {
   if (rs.length && !ridePhotos) loadRidePhotos();
   const photo = rs.length && ridePhotos?.[rs[0].id];
   sh.hidden = !rs.length;
-  sh.innerHTML = rs.length ? '<button class="btn x" type="button">閉じる ×</button>' + (photo ? ridePhoto(photo) : '') + rs.map(r => rideCard(r, true)).join('') : '';
+  // 分析ページ（analysis.html）は、記録が丸一日たまった日の分を集計している。全パークのときは、そのアトラクションのパークを開く
+  const main = rs.find(r => !r.sr) || rs[0];
+  const an = main ? `<a class="anr" href="analysis.html#${main.park || park.key}/${main.id}">曜日・時刻ごとの傾向と、止まった記録を見る →</a>` : '';
+  sh.innerHTML = rs.length ? '<button class="btn x" type="button">閉じる ×</button>' + (photo ? ridePhoto(photo) : '') + rs.map(r => rideCard(r, true)).join('') + an : '';
   for (const el of sh.querySelectorAll('.ride')) sheetNodes.push(cardNode(el));
 }
 
@@ -1143,6 +1151,7 @@ function selectPark(key) {
   const p = byKey.get(key) || PARKS[0];
   stop();
   park = p; store.park = p.key; save();
+  $('#anLink').href = `analysis.html#${p.key}`;
   date = ymd(p.tz); follow = true; data = null; live = true;
   closeCal(); renderDateBtn();
   renderTabs(); renderPhotos(); renderHero(); renderDay(); $('#board').innerHTML = ''; nodes.clear();

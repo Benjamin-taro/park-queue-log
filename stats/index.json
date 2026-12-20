@@ -1,0 +1,41 @@
+{
+ "parks": {
+  "anaheim-california-adventure": [
+   "2026-12"
+  ],
+  "anaheim-disneyland": [
+   "2026-12"
+  ],
+  "hong-kong-disneyland": [
+   "2026-12"
+  ],
+  "orlando-animal-kingdom": [
+   "2026-12"
+  ],
+  "orlando-epcot": [
+   "2026-12"
+  ],
+  "orlando-hollywood-studios": [
+   "2026-12"
+  ],
+  "orlando-magic-kingdom": [
+   "2026-12"
+  ],
+  "paris-adventure-world": [
+   "2026-12"
+  ],
+  "paris-disneyland-park": [
+   "2026-12"
+  ],
+  "shanghai-disneyland": [
+   "2026-12"
+  ],
+  "tokyo-disneyland": [
+   "2026-12"
+  ],
+  "tokyo-disneysea": [
+   "2026-12"
+  ]
+ },
+ "slot": 15
+}

@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>パーク待ち時間の分析</title>
+<meta name="claude:search" content="記録したテーマパークの待ち時間を、曜日・時刻・休止の起き方で集計したページ。アトラクションごとに、時間帯ごとの平均待ちのグラフ、曜日ごとの棒グラフ、曜日と時刻の表、止まった回の一覧が出る。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* 色と文字はボード（index.html）に合わせる */
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f2,#0c1220);--card:light-dark(#ffffff,#172038);--ink:light-dark(#151b2c,#eef1f8);--mute:light-dark(#5b6377,#a4acc2);--line:light-dark(#e3e3dc,#28314d);--grid:light-dark(#ecece6,#222b45);--acc:#ff4f6d;--top:#0f1730;
+--wk:light-dark(#9aa3b8,#5d6886);--sched:light-dark(#c3c8d4,#46506c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+button,select{font:inherit}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}
+a:focus-visible,button:focus-visible,select:focus-visible,tr:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+header{background:var(--top);color:#fff}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-block:10px}
+.brand{font-weight:800;font-size:17px;margin:0}
+.pill{font-size:14px;font-weight:700;text-decoration:none;padding:6px 12px;border-radius:99px}
+.back{background:rgba(255,255,255,.12)}
+.back:hover,.back:focus-visible{background:rgba(255,255,255,.22)}
+.qt{margin-left:auto;background:#fff;color:var(--top)}
+.qt:hover,.qt:focus-visible{background:#ffe9ee}
+nav{display:flex;gap:8px 18px;padding-bottom:12px}
+@media(min-width:1200px){nav{flex-wrap:wrap}}
+.city{flex:none;display:grid;gap:4px}
+.city small{font-size:13px;opacity:.75;padding-left:4px}
+.city div{display:flex;gap:6px}
+nav a{flex:none;display:flex;align-items:center;text-decoration:none;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.08);min-height:44px;font-weight:700;font-size:15px}
+nav a[aria-current=page]{background:#fff;color:var(--top)}
+
+.ctl{position:sticky;top:0;z-index:5;background:var(--bg);padding-block:10px;border-bottom:1px solid var(--line)}
+.ctl .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:flex}
+.seg .btn{border-radius:0}
+.seg .btn:first-child{border-radius:12px 0 0 12px}
+.seg .btn:last-child{border-radius:0 12px 12px 0}
+.seg .btn+.btn{margin-left:-1px}
+.span{margin:0;color:var(--mute);font-size:14px}
+
+main{padding-block:18px 48px}
+h1{margin:0;font-size:clamp(24px,3.6vw,36px);line-height:1.2;font-weight:800}
+h2{margin:0;font-size:19px}
+h3{margin:18px 0 8px;font-size:16px}
+section{margin-top:28px;scroll-margin-top:76px}
+section:first-child{margin-top:0}
+.lead{margin:6px 0 0;color:var(--mute);font-size:15px}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-top:12px;box-shadow:0 1px 0 var(--line)}
+.card>p.sub{margin:4px 0 10px;color:var(--mute);font-size:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+.two>.card{margin-top:12px}
+.msg{background:var(--card);border-radius:16px;padding:28px 20px;text-align:center;color:var(--mute)}
+.note{margin:8px 0 0;font-size:13px;color:var(--mute)}
+
+/* 数字のタイル */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px}
+.tile{background:var(--card);border-radius:16px;padding:12px 16px;box-shadow:0 1px 0 var(--line)}
+.tile dt{font-size:13px;color:var(--mute)}
+.tile dd{margin:0;font-size:30px;font-weight:800;line-height:1.2}
+.tile dd small{font-size:14px;font-weight:700;margin-left:3px}
+.tile dd.s{font-size:13px;color:var(--mute);font-weight:500;line-height:1.4}
+
+/* 曜日と時刻の表。色の濃さが平均待ち（1色の濃淡） */
+.heat{display:grid;gap:2px;font-size:12px;min-width:max-content}
+.heat .hd{color:var(--mute);text-align:center;font-variant-numeric:tabular-nums}
+.heat .rl{display:flex;align-items:center;gap:4px;padding-right:6px;white-space:nowrap;font-weight:700;font-size:13px}
+.heat .rl small{font-weight:500;color:var(--mute);font-size:11px}
+.heat .c{height:30px;min-width:30px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;background:var(--grid);color:var(--ink);cursor:default}
+.heat .c.na{background:none;box-shadow:inset 0 0 0 1px var(--grid)}
+.heat .avg{font-weight:800;padding-left:8px;display:flex;align-items:center;font-variant-numeric:tabular-nums;font-size:13px}
+.scale{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--mute)}
+.scale i{width:120px;height:10px;border-radius:3px;background:linear-gradient(90deg,color-mix(in oklab,var(--acc) 8%,var(--card)),var(--acc))}
+
+/* 折れ線（時刻ごとの平均待ち） */
+.lc{position:relative;padding:4px 0 24px 34px}
+.lc .plot{position:relative;height:220px}
+.lc svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.lc .edge{fill:var(--grid);opacity:.8}
+.lc .gl{stroke:var(--grid);stroke-width:1;vector-effect:non-scaling-stroke}
+.lc .day{fill:none;stroke:var(--wk);stroke-width:1;opacity:.55;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.lc .mean{fill:none;stroke:var(--acc);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.lc .yl{position:absolute;left:-34px;width:28px;text-align:right;font-size:12px;color:var(--mute);transform:translateY(-50%);font-variant-numeric:tabular-nums}
+.lc .xl{position:absolute;bottom:-22px;font-size:12px;color:var(--mute);transform:translateX(-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
+.lc .cross{position:absolute;top:0;bottom:0;width:1px;background:var(--ink);opacity:.5;pointer-events:none}
+.lc .dot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--card);pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);margin:6px 0 0}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.legend i{display:inline-block;width:18px;height:0;border-top:3px solid var(--acc)}
+.legend i.d{border-top:1.5px solid var(--wk)}
+.legend i.b{width:12px;height:12px;border:0;border-radius:3px;background:var(--acc)}
+.legend i.b.w{background:var(--wk)}
+.legend i.b.s{background:var(--sched)}
+.legend i.b.e{background:var(--grid);box-shadow:inset 0 0 0 1px var(--line)}
+
+/* 縦の棒（曜日・日ごと・時刻ごとの休止） */
+.bars{display:flex;align-items:flex-end;gap:2px;height:150px;padding-top:18px}
+.bars .b{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%;position:relative;cursor:default}
+.bars .b i{display:block;background:var(--acc);border-radius:4px 4px 0 0;min-height:0}
+.bars .b i.w{background:var(--wk)}
+.bars .b i.s{background:var(--sched);border-radius:0}
+.bars .b i.s:first-child{border-radius:4px 4px 0 0}
+.bars .b i+i{margin-top:2px}
+.bars .b em{position:absolute;left:50%;transform:translateX(-50%);font-style:normal;font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bars .b.na::after{content:"—";position:absolute;bottom:0;left:0;right:0;text-align:center;color:var(--mute);font-size:12px}
+.axis{display:flex;gap:2px;margin-top:4px;font-size:12px;color:var(--mute);text-align:center}
+.axis span{flex:1 1 0;white-space:nowrap;overflow:visible;font-variant-numeric:tabular-nums}
+.axis span small{display:block;font-size:11px}
+.axis .we{color:var(--acc);font-weight:700}
+.wd .bars{gap:8px}
+.wd .axis{gap:8px}
+.days .bars{height:120px}
+
+/* アトラクションの選択と詳細 */
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
+.pick select{min-height:44px;max-width:100%;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700}
+.rhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-top:14px}
+.rhead h3{margin:0;font-size:22px}
+.rhead .land{color:var(--mute);font-size:14px}
+.say{margin:8px 0 0;font-size:15px;line-height:1.75}
+.say b{font-weight:800}
+details{margin-top:10px;font-size:14px}
+summary{cursor:pointer;color:var(--mute);font-weight:700;min-height:32px}
+.tbl{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl th{font-size:13px;color:var(--mute);font-weight:700}
+.tbl td.n,.tbl th.n{text-align:right}
+.tbl .tag{display:inline-block;font-size:12px;font-weight:700;padding:0 8px;border-radius:99px;background:color-mix(in oklab,var(--acc) 16%,var(--card))}
+.tbl .tag.s{background:var(--grid);color:var(--mute)}
+
+/* アトラクションの一覧 */
+.rides th button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;min-height:32px}
+.rides th button:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:4px}
+.rides th[aria-sort=ascending] button::after{content:"▲";font-size:10px}
+.rides th[aria-sort=descending] button::after{content:"▼";font-size:10px}
+.rides tbody tr{cursor:pointer}
+.rides tbody tr:hover{background:color-mix(in oklab,var(--acc) 6%,var(--card))}
+.rides tbody tr[aria-selected=true]{background:color-mix(in oklab,var(--acc) 13%,var(--card))}
+.rides td:first-child{white-space:normal;min-width:12em}
+.rides td small{display:block;color:var(--mute);font-size:12px}
+.rides .zero td{color:var(--mute)}
+.types{display:inline-flex;flex-wrap:wrap;gap:4px;vertical-align:middle}
+td .types{display:flex;margin-top:3px}
+.type{display:inline-block;font-size:11px;font-weight:700;line-height:1.7;padding:0 7px;border-radius:99px;background:color-mix(in oklab,var(--acc) 14%,var(--card));color:var(--ink);white-space:nowrap;cursor:default}
+.busy{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.busy li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start}
+.busy .no{font-weight:800;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums;line-height:1.6}
+.busy .nm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:15px;line-height:1.4}
+.busy .nm button{all:unset;cursor:pointer;font-weight:700;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.busy .nm button:focus-visible{outline:3px solid var(--acc);border-radius:4px}
+.busy .tr{display:flex;align-items:center;gap:8px;margin-top:3px}
+.busy .tr i{display:block;height:10px;background:var(--acc);border-radius:0 4px 4px 0;flex:none;max-width:calc(100% - 52px)}
+.busy .tr b{font-size:13px;font-variant-numeric:tabular-nums}
+.busy .v{font-size:12px;color:var(--mute)}
+
+/* よく止まるアトラクション（横の棒） */
+.rank{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;font-size:14px}
+.rank .nm{grid-column:1/-1;margin-top:6px;line-height:1.4}
+.rank .nm button{all:unset;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.rank .nm button:focus-visible{outline:3px solid var(--acc);border-radius:4px}
+.rank .tr{height:12px}
+.rank .tr i{display:block;height:100%;background:var(--acc);border-radius:0 4px 4px 0}
+.rank .v{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute);font-size:13px}
+
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.5;padding:6px 10px;border-radius:8px;max-width:260px;box-shadow:0 8px 20px -8px rgba(0,0,0,.5)}
+#tip[hidden]{display:none}
+#tip b{font-weight:800}
+
+footer{border-top:1px solid var(--line);padding-block:18px 40px;color:var(--mute);font-size:13px}
+footer ul{margin:0;padding-left:1.2em}
+footer li+li{margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+  <div class="band"><div class="wrap">
+    <div class="bar">
+      <p class="brand">待ち時間の分析</p>
+      <a class="pill back" id="toBoard" href="./">← ボードへ</a>
+      <a class="pill qt" href="https://queue-times.com/" rel="noopener">Powered by Queue-Times.com</a>
+    </div>
+    <nav class="scroll" id="tabs" aria-label="パーク"></nav>
+  </div></div>
+</header>
+
+<div class="ctl band"><div class="wrap">
+  <div class="seg" id="period" role="group" aria-label="集計する期間">
+    <button class="btn" type="button" data-p="all">全期間</button>
+    <button class="btn" type="button" data-p="28">直近4週</button>
+    <button class="btn" type="button" data-p="56">直近8週</button>
+  </div>
+  <p class="span" id="span"></p>
+</div></div>
+
+<main class="band"><div class="wrap" id="out">
+  <div class="msg">読み込み中…</div>
+</div></main>
+
+<footer class="band"><div class="wrap">
+  <ul>
+    <li>待ち時間は <a href="https://queue-times.com/" rel="noopener">Queue-Times.com</a> の表示待ち時間を5分おきに記録したものです（Powered by Queue-Times.com）。実際に並んだ時間ではありません。</li>
+    <li>集計は1日1回、パーク現地で終わった日の分を足しています。今日の分はまだ入っていません。今日の動きはボードで見てください。</li>
+    <li>平均待ちは、営業中の記録だけで出しています。休止中の時刻と、シングルライダーの列は入れていません。営業時間は、<a href="https://themeparks.wiki/" rel="noopener">ThemeParks.wiki</a> の予定のうち通常営業の時間で、ページを開くたびに読み込んでいます（Powered by ThemeParks.wiki）。アーリーエントリーやエクストラ・マジック・アワー、別チケットの夜のイベントの時間は入れていません。予定を読めない日は、ボードの「記録では」と同じく、アトラクションの3割以上が営業中だった時間を使います。</li>
+    <li>開園から1時間と閉園前1時間は、どのパークでも待ちが短めに出ます（開園直後は列ができる前で、閉園前は列を締め切るため）。そこで「空く時刻」「混む時刻」はこの2つを除いた日中から選び、この2つの時間は別に平均を出しています。日中の待ちも朝から昼へ上がり、夕方から下がるので、「空く時刻」は日中で前後の時刻より待ちが短くなるところ（谷）のうち、いちばん短い時刻にしています。日中にそうした谷がないときは出しません。</li>
+    <li>「止まった」は、営業時間の中で、開いていたアトラクションが休止になったことです。再開したものと、再開しないまま閉園の1時間以上前に止まったものを数えます。アーリーエントリーやイベントの時間に止まったものは数えません。記録が20分以上抜けた間は数えません。止まった時刻は、休止と記録された最初の時刻で、実際はその5分前までのどこかで止まっています。</li>
+    <li>ほかの日にもほぼ同じ時刻（前後30分）に止まっているものは「決まった時刻」として分けています。運営した日の半分以上（2日以上）で同じ時刻に止まっていれば、そう判断します。パレードや夜のショーの間の休止、日没で早く終わるものなどです。記録が少ないうちは、たまたま重なった故障がここに入ることがあります。</li>
+    <li>曜日の比較には、途中から記録を始めた日と、営業中の記録が2割以上欠けた日は使っていません。祝日や季節のイベントは区別していません。</li>
+  </ul>
+</div></footer>
+
+<div id="tip" role="tooltip" hidden></div>
+
+<script>
+{
+// ── 設定 ─────────────────────────────────────────────
+const OWNER = 'Benjamin-taro', REPO = 'park-queue-log', BRANCH = 'main';
+// 集計（stats/）は stats.py が収集のたびに更新する。公開ページには置かず、GitHub から直接読む。手元で開いたときは手元の stats/ を読む
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const BASE = LOCAL ? 'stats/' : `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/stats/`;
+// ボード（index.html）の PARKS と同じ並び。パークを足すときは両方に足す。tpw は ThemeParks.wiki でのパークの id（営業時間の予定を読む）
+const PARKS = [
+  {key:'tdl', tpw:'3cc919f1-d16d-43e0-8c3f-1dd269bd1a42', folder:'tokyo-disneyland', name:'東京ディズニーランド', tab:'ディズニーランド', city:'東京'},
+  {key:'tds', tpw:'67b290d5-3478-4f23-b601-2f8fb71ba803', folder:'tokyo-disneysea', name:'東京ディズニーシー', tab:'ディズニーシー', city:'東京'},
+  {key:'shanghai', tpw:'ddc4357c-c148-4b36-9888-07894fe75e83', folder:'shanghai-disneyland', name:'上海ディズニーランド', tab:'ディズニーランド', city:'上海'},
+  {key:'hongkong', tpw:'bd0eb47b-2f02-4d4d-90fa-cb3a68988e3b', folder:'hong-kong-disneyland', name:'香港ディズニーランド', tab:'ディズニーランド', city:'香港'},
+  {key:'paris-park', tpw:'dae968d5-630d-4719-8b06-3d107e944401', folder:'paris-disneyland-park', name:'ディズニーランド・パーク', tab:'ディズニーランド・パーク', city:'パリ'},
+  {key:'paris-adventure', tpw:'ca888437-ebb4-4d50-aed2-d227f7096968', folder:'paris-adventure-world', name:'ディズニー・アドベンチャー・ワールド', tab:'アドベンチャー・ワールド', city:'パリ'},
+  {key:'mk', tpw:'75ea578a-adc8-4116-a54d-dccb60765ef9', folder:'orlando-magic-kingdom', name:'マジックキングダム', tab:'マジックキングダム', city:'オーランド'},
+  {key:'epcot', tpw:'47f90d2c-e191-4239-a466-5892ef59a88b', folder:'orlando-epcot', name:'エプコット', tab:'エプコット', city:'オーランド'},
+  {key:'hs', tpw:'288747d1-8b4f-4a64-867e-ea7c9b27bad8', folder:'orlando-hollywood-studios', name:'ディズニー・ハリウッド・スタジオ', tab:'ハリウッド・スタジオ', city:'オーランド'},
+  {key:'ak', tpw:'1c84a229-8862-4648-9c71-378ddd2c7693', folder:'orlando-animal-kingdom', name:'ディズニー・アニマルキングダム', tab:'アニマルキングダム', city:'オーランド'},
+  {key:'dl', tpw:'7340550b-c14d-4def-80bb-acdb51d49a66', folder:'anaheim-disneyland', name:'ディズニーランド', tab:'ディズニーランド', city:'アナハイム'},
+  {key:'dca', tpw:'832fcd51-ea19-4e77-85c7-75d5843b127c', folder:'anaheim-california-adventure', name:'ディズニー・カリフォルニア・アドベンチャー', tab:'カリフォルニア・アドベンチャー', city:'アナハイム'},
+];
+// ボードの「全パーク」から来たときは、その都市の最初のパークを出す
+const RESORT_FIRST = {tokyo: 'tdl', paris: 'paris-park', orlando: 'mk', anaheim: 'dl'};
+const WD = ['月', '火', '水', '木', '金', '土', '日'];
+// 開園から1時間と閉園前1時間は、待ちが毎日決まって短い。そこを除いた時間から「空く時刻」「混む時刻」を選び、この2つは別に平均を出す
+const EDGE_OPEN = 60, EDGE_CLOSE = 60;
+// ほかの日にも前後30分の時刻に止まっていて、それが運営した日の半分以上（2日以上）なら「決まった時刻」。
+// 東京ディズニーシーのゴンドラや蒸気船は、港のショーの前に止まる時刻が日によって20分ほどずれるので、15分では拾いきれない
+const SCHED_WINDOW = 30, SCHED_SHARE = 0.5;
+
+// ── 小道具 ───────────────────────────────────────────
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+const r0 = v => v == null ? '—' : String(Math.round(v));
+const r1 = v => v == null ? '—' : (Math.round(v * 10) / 10).toFixed(1);
+const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+const wdOf = d => (new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7;   // 月曜を0にする
+const md = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+const addDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const store = (() => { try { return JSON.parse(localStorage.getItem('pql') || '{}'); } catch { return {}; } })();
+const save = () => { try { localStorage.setItem('pql', JSON.stringify(store)); } catch {} };
+const push = (m, k, v) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
+const niceMax = v => [10, 20, 30, 40, 60, 80, 100, 120, 160, 200, 240, 300, 400].find(x => x >= v) || Math.ceil(v / 100) * 100;
+const durText = m => m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? m % 60 + '分' : ''}` : `${m}分`;
+
+// ── 状態 ─────────────────────────────────────────────
+let park = null, rideId = null, index = null, slot = 15;
+let period = ['all', '28', '56'].includes(store.anPeriod) ? store.anPeriod : 'all';
+let sortKey = 'avg', sortDir = -1;
+const cache = new Map();
+let M = null;  // いま出している集計
+
+// ── 読み込み ─────────────────────────────────────────
+const bust = () => `?v=${Math.floor(Date.now() / 3600e3)}`;   // 集計は1日1回しか変わらないので、1時間ごとに読み直せば足りる
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status} ${url}`);
+  return res.json();
+}
+async function loadPark(p) {
+  if (cache.has(p.folder)) return cache.get(p.folder);
+  index ||= await getJSON(BASE + 'index.json' + bust());
+  slot = index.slot || 15;
+  const months = index.parks?.[p.folder] || [];
+  const parts = await Promise.all(months.map(m => getJSON(`${BASE}${p.folder}/${m}.json${bust()}`)));
+  const data = {rides: {}, days: {}};
+  for (const x of parts) { Object.assign(data.rides, x.rides); Object.assign(data.days, x.days); }
+  const plan = await loadPlan(p, months);
+  for (const [date, day] of Object.entries(data.days)) if (day.h) prep(day, plan.get(date));
+  cache.set(p.folder, data);
+  return data;
+}
+// 営業時間の予定は ThemeParks.wiki の月ごとの予定を、ボードと同じくブラウザから直接読む（利用条件で、リポジトリには保存できない）。
+// 使うのは通常営業（OPERATING）だけ。アーリーエントリーや別チケットのイベント（TICKETED_EVENT・EXTRA_HOURS）の時間は使わない
+const toMin = (iso, date) => +iso.slice(11, 13) * 60 + +iso.slice(14, 16) + (iso.slice(0, 10) > date ? 1440 : 0);
+async function loadPlan(p, months) {
+  const plan = new Map();
+  await Promise.all(months.map(async m => {
+    try {
+      const res = await fetch(`https://api.themeparks.wiki/v1/entity/${p.tpw}/schedule/${m.slice(0, 4)}/${m.slice(5, 7)}`, {signal: AbortSignal.timeout(8000)});
+      if (!res.ok) return;
+      for (const x of (await res.json()).schedule || [])
+        if (x.type === 'OPERATING') push(plan, x.date, [toMin(x.openingTime, x.date), toMin(x.closingTime, x.date)]);
+    } catch {}
+  }));
+  return plan;
+}
+// 1日分を営業時間の中だけにする。予定がない日は、記録から割り出した営業時間（day.h）を使う。
+// mw: 営業時間の外を null にした区切りごとの平均待ち、mx: 営業時間の中で止まった回。閉園の1時間前より後に止まって再開しなかったものは、閉園の準備とみて外す
+function prep(day, wins) {
+  day.src = wins?.length ? 'plan' : 'rec';
+  if (!wins?.length) wins = [day.h];
+  day.open = Math.min(...wins.map(w => w[0])); day.close = Math.max(...wins.map(w => w[1]));
+  const inside = t => wins.some(([a, b]) => t >= a && t < b);
+  day.mw = {};
+  for (const [rid, a] of Object.entries(day.w)) {
+    const v = a.map((x, i) => inside((day.s0 + i) * slot) ? x : null);
+    if (v.some(x => x != null)) day.mw[rid] = v;
+  }
+  day.mx = day.x.filter(([, start, , , , end]) => inside(start) && !(end && day.close - start < 60));
+}
+
+// ── 集計 ─────────────────────────────────────────────
+// 1日の区切りごとの値（day.s0 から15分おき）を、binMin 分ごとの平均にまとめる。返すのは Map(区切りの番号 → 平均)
+function binsOf(day, vals, binMin) {
+  const m = new Map();
+  vals.forEach((v, i) => { if (v != null) push(m, Math.floor((day.s0 + i) * slot / binMin), v); });
+  return new Map([...m].map(([b, a]) => [b, mean(a)]));
+}
+// パーク全体: 区切りごとに、開いていたアトラクションの平均待ちを平均する（ボードの「平均待ち」と同じ考え方）
+function parkVals(day) {
+  if (day._park) return day._park;
+  const rows = Object.values(day.mw), n = rows[0]?.length || 0, out = [];
+  for (let i = 0; i < n; i++) {
+    const vs = rows.map(r => r[i]).filter(v => v != null);
+    out.push(vs.length ? mean(vs) : null);
+  }
+  return day._park = out;
+}
+// 1つの系列（パーク全体か、1つのアトラクション）について、時刻・曜日の集計を作る
+function seriesStats(days, valsOf) {
+  const prof = new Map(), heat = new Map(), daily = [], all = [], firstH = [], lastH = [], midAll = [];
+  let nDays = 0;
+  for (const day of days) {
+    const v = valsOf(day);
+    if (!v || !v.some(x => x != null)) continue;
+    nDays++;
+    for (const [b, x] of binsOf(day, v, 30)) push(prof, b, {x, date: day.date, edge: b * 30 < day.open + EDGE_OPEN || b * 30 + 30 > day.close - EDGE_CLOSE});
+    const during = (lo, hi) => mean(v.filter((x, i) => x != null && (day.s0 + i) * slot >= lo && (day.s0 + i) * slot < hi));
+    const fo = during(day.open, day.open + EDGE_OPEN), lc = during(day.close - EDGE_CLOSE, day.close);
+    if (fo != null) firstH.push(fo);
+    if (lc != null) lastH.push(lc);
+    v.forEach((x, i) => { const t = (day.s0 + i) * slot; if (x != null && t >= day.open + EDGE_OPEN && t < day.close - EDGE_CLOSE) midAll.push(x); });
+    for (const [h, x] of binsOf(day, v, 60)) push(heat, day.wd * 100 + h, x);
+    const vv = v.filter(x => x != null);
+    all.push(...vv);
+    if (!day.p) daily.push({date: day.date, wd: day.wd, x: mean(vv)});
+  }
+  const profile = [...prof].sort((a, b) => a[0] - b[0]).map(([b, pts]) => {
+    const xs = pts.map(p => p.x);
+    const solid = pts.filter(p => !p.edge).map(p => p.x);
+    return {b, mean: mean(xs), min: Math.min(...xs), max: Math.max(...xs), n: xs.length, pts, sMean: mean(solid), sN: solid.length};
+  });
+  const wdays = WD.map((_, w) => { const xs = daily.filter(d => d.wd === w).map(d => d.x); return {mean: mean(xs), n: xs.length}; });
+  // 空く・混む時刻は、開園から1時間と閉園前1時間を除き、記録のある日の半分以上で営業していた時刻（日中）から選ぶ。
+  // 待ちは開園から1.5〜2.5時間かけて上がり、閉園の1〜2時間前から下がるので、日中でいちばん短い時刻をそのまま選ぶと、
+  // ほとんどが日中の最初か最後になる。そこで空く時刻は、前後の30分より短くなる「谷」のうち、いちばん短いものにする。
+  // 谷を探すときは、記録のばらつきで小さな谷だらけにならないよう、前後とならした値（3つの平均）で比べる。谷がなければ null
+  const solid = profile.filter(p => p.sN >= Math.ceil(nDays / 2)).map(p => ({...p, mean: p.sMean}));
+  const sm = solid.map((p, i) => mean(solid.slice(Math.max(0, i - 1), i + 2).filter(q => Math.abs(q.b - p.b) <= 1).map(q => q.mean)));
+  const dips = solid.filter((p, i) => i > 0 && i < solid.length - 1 && solid[i - 1].b === p.b - 1 && solid[i + 1].b === p.b + 1
+    && sm[i] <= sm[i - 1] && sm[i] <= sm[i + 1] && (sm[i] < sm[i - 1] || sm[i] < sm[i + 1]));
+  const best = dips.length ? dips.reduce((a, b) => b.mean < a.mean ? b : a) : null;
+  const peak = solid.length ? solid.reduce((a, b) => b.mean > a.mean ? b : a) : null;
+  const seen = wdays.filter(w => w.n);
+  const wdMax = seen.length >= 2 ? wdays.indexOf(seen.reduce((a, b) => b.mean > a.mean ? b : a)) : -1;
+  const wdMin = seen.length >= 2 ? wdays.indexOf(seen.reduce((a, b) => b.mean < a.mean ? b : a)) : -1;
+  const heatM = new Map([...heat].map(([k, xs]) => [k, {mean: mean(xs), n: xs.length}]));
+  const rowN = WD.map((_, w) => days.filter(d => d.wd === w && valsOf(d)?.some(x => x != null)).length);
+  const sorted = all.slice().sort((a, b) => a - b);
+  const dm = daily.map(d => d.x), dAvg = mean(dm);
+  const we = daily.filter(d => d.wd >= 5).map(d => d.x), wk = daily.filter(d => d.wd < 5).map(d => d.x);
+  return {nDays, rowN, profile, heat: heatM, daily, wdays, avg: mean(all), best, peak, openAvg: mean(firstH), closeAvg: mean(lastH), wdMax, wdMin, zero: all.length > 0 && all.every(x => x === 0),
+    mid: mean(midAll),                                                       // 日中（開園から1時間と閉園前1時間を除く）の平均
+    long60: all.length ? all.filter(x => x >= 60).length / all.length : null, // 営業中のうち、待ちが60分以上だった時間の割合
+    p90: sorted.length ? sorted[Math.floor((sorted.length - 1) * 0.9)] : null, // 長いとき（営業中の時間のうち、長いほうから1割目）の待ち
+    cv: dm.length >= 2 && dAvg > 0 ? Math.sqrt(mean(dm.map(x => (x - dAvg) ** 2))) / dAvg : null,  // 1日の平均のばらつき（変動係数）
+    weekend: we.length >= 2 && wk.length >= 2 ? {ratio: mean(we) / mean(wk), we: mean(we), wk: mean(wk), nWe: we.length, nWk: wk.length} : null};
+}
+// 止まった回を集め、ほかの日のほぼ同じ時刻にも止まっているものを「決まった時刻」に分ける
+function stopsOf(days) {
+  const list = [], opDays = new Map();
+  for (const day of days) {
+    for (const rid in day.mw) opDays.set(rid, (opDays.get(rid) || 0) + 1);
+    for (const [rid, start, dur, wb, wa, end] of day.mx) list.push({date: day.date, wd: day.wd, rid: String(rid), start, dur, wb, wa, end: !!end});
+  }
+  const byRide = new Map();
+  for (const s of list) push(byRide, s.rid, s);
+  for (const [rid, ss] of byRide) {
+    const need = Math.max(2, Math.ceil((opDays.get(rid) || 1) * SCHED_SHARE));
+    for (const s of ss) s.sched = new Set(ss.filter(o => Math.abs(o.start - s.start) <= SCHED_WINDOW).map(o => o.date)).size >= need;
+  }
+  return {list, opDays, byRide};
+}
+function rideStopSummary(ss, opDays) {
+  const sudden = ss.filter(s => !s.sched), back = sudden.filter(s => !s.end && s.wb != null && s.wa != null);
+  const hours = new Map();
+  for (const s of sudden) push(hours, Math.floor(s.start / 60), s);
+  const topHour = [...hours].sort((a, b) => b[1].length - a[1].length || a[0] - b[0])[0];
+  return {
+    sudden, sched: ss.filter(s => s.sched), perDay: opDays ? sudden.length / opDays : 0,
+    dur: mean(sudden.filter(s => !s.end).map(s => s.dur)),
+    days: new Set(sudden.map(s => s.date)).size,
+    diff: back.length ? mean(back.map(s => s.wa - s.wb)) : null, nBack: back.length,
+    topHour: topHour && topHour[1].length >= 2 ? topHour[0] : null, topHourN: topHour?.[1].length || 0,
+  };
+}
+
+// 混み方の型。どれも、判定に足りる日数がたまってから付ける。tip は、ページで印に触れたときに出す決め方
+const TOP_N = 5;
+const TYPES = [
+  {k: 'top', t: '毎日のように上位', tip: `丸一日記録した日の8割以上で、1日の平均待ちがパークの上位${TOP_N}に入っている（3日分以上で判定）`,
+    test: r => r.topOf >= 3 && r.top / r.topOf >= 0.8},
+  {k: 'morning', t: '朝から混む', tip: '開園から1時間の平均待ちが、日中の平均より1割以上長い（朝いちばんに向かう人が多い）',
+    test: r => r.st.openAvg != null && r.st.mid > 0 && r.st.openAvg >= r.st.mid * 1.1},
+  {k: 'night', t: '夜まで混む', tip: '閉園前1時間の平均待ちが、日中の平均の9割以上ある',
+    test: r => r.st.closeAvg != null && r.st.mid > 0 && r.st.closeAvg >= r.st.mid * 0.9},
+  {k: 'weekend', t: '週末に混む', tip: '土日の1日の平均待ちが、平日の1.25倍以上（土日と平日がそれぞれ2日分以上で判定）',
+    test: r => r.st.weekend && r.st.weekend.ratio >= 1.25},
+  {k: 'swing', t: '日によって差が大きい', tip: '1日の平均待ちのばらつき（標準偏差÷平均）が0.35以上（4日分以上で判定）',
+    test: r => r.st.cv != null && r.st.daily.length >= 4 && r.st.cv >= 0.35},
+  {k: 'stops', t: 'よく止まる', tip: '決まった時刻の休止を除いて、運営した日1日あたり1回以上止まっている',
+    test: r => r.ss.perDay >= 1},
+];
+function typesOf(r) {
+  if (r.st.zero || r.st.avg == null || r.st.avg < 10) return TYPES.filter(x => x.k === 'stops' && x.test(r));  // 待ちがほとんどないものに混み方の型は付けない
+  return TYPES.filter(x => x.test(r));
+}
+const typeTags = r => r.types.map(x => `<span class="type" data-tip="${esc(x.tip)}">${x.t}</span>`).join('');
+
+function analyze(data) {
+  const all = Object.entries(data.days).filter(([, d]) => d.h).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  if (!all.length) return null;
+  const last = all.at(-1)[0], cut = period === 'all' ? '' : addDays(last, 1 - +period);
+  const days = all.filter(([d]) => d >= cut).map(([date, d]) => Object.assign(d, {date, wd: wdOf(date)}));
+  const parkSt = seriesStats(days, parkVals);
+  const stops = stopsOf(days);
+  const rides = Object.keys(Object.assign({}, ...days.map(d => d.mw))).map(id => {
+    const st = seriesStats(days, d => d.mw[id]);
+    const ss = rideStopSummary(stops.byRide.get(id) || [], stops.opDays.get(id));
+    const [name, land] = data.rides[id] || [`#${id}`, ''];
+    return {id, name, land, st, ss};
+  });
+  // 丸一日記録した日ごとに、1日の平均待ちでパーク内の上位5を出し、何日入ったかを数える
+  const top = new Map(), seen = new Map();
+  for (const day of days.filter(d => !d.p)) {
+    const ms = Object.entries(day.mw).map(([id, v]) => [id, mean(v.filter(x => x != null))]).sort((a, b) => b[1] - a[1]);
+    ms.forEach(([id, x], i) => { seen.set(id, (seen.get(id) || 0) + 1); if (i < TOP_N && x > 0) top.set(id, (top.get(id) || 0) + 1); });
+  }
+  const ranked = rides.filter(r => !r.st.zero && r.st.avg != null).sort((a, b) => b.st.avg - a.st.avg);
+  for (const r of rides) {
+    r.top = top.get(r.id) || 0; r.topOf = seen.get(r.id) || 0;
+    r.rank = ranked.indexOf(r) + 1;
+    r.types = typesOf(r);
+  }
+  const hourSpan = [Math.floor(Math.min(...days.map(d => d.open)) / 60), Math.floor((Math.max(...days.map(d => d.close)) - 1) / 60)];
+  const med = a => a.sort((x, y) => x - y)[a.length >> 1];
+  return {days, ranked, hourSpan, openMed: med(days.map(d => d.open)), closeMed: med(days.map(d => d.close)), fromRec: days.filter(d => d.src === 'rec').length, first: days[0].date, last, full: days.filter(d => !d.p).length, parkSt, stops, rides, byId: new Map(rides.map(r => [r.id, r]))};
+}
+
+// ── 描画の部品 ───────────────────────────────────────
+const heatBg = (v, max) => `color-mix(in oklab, var(--acc) ${(8 + 92 * Math.min(1, v / max)).toFixed(0)}%, var(--card))`;
+const heatInk = (v, max) => v / max > 0.55 ? '#151b2c' : 'var(--ink)';
+function heatmap(st) {
+  const hours = [...new Set([...st.heat.keys()].map(k => k % 100))].sort((a, b) => a - b);
+  if (!hours.length) return '<p class="note">記録がありません。</p>';
+  const h0 = hours[0], h1 = hours.at(-1), cols = h1 - h0 + 1;
+  const max = Math.max(10, ...[...st.heat.values()].map(c => c.mean));
+  let html = `<div class="heat" style="grid-template-columns:auto repeat(${cols},minmax(30px,1fr)) auto"><span></span>`;
+  for (let h = h0; h <= h1; h++) html += `<span class="hd">${h}</span>`;
+  html += '<span class="hd" style="text-align:left;padding-left:8px">平均</span>';
+  WD.forEach((w, wi) => {
+    const wn = st.wdays[wi];
+    html += `<span class="rl">${w}<small>${st.rowN[wi] ? st.rowN[wi] + '日' : ''}</small></span>`;
+    for (let h = h0; h <= h1; h++) {
+      const c = st.heat.get(wi * 100 + h);
+      html += c ? `<span class="c" style="background:${heatBg(c.mean, max)};color:${heatInk(c.mean, max)}" data-tip="${w}曜 ${h}時台<br><b>平均 ${r0(c.mean)}分</b>（${c.n}日分）">${r0(c.mean)}</span>` : '<span class="c na"></span>';
+    }
+    html += `<span class="avg" ${wn.n ? `data-tip="${w}曜の1日の平均待ち（${wn.n}日分）"` : ''}>${wn.n ? r0(wn.mean) : ''}</span>`;
+  });
+  html += '</div>';
+  return `<div class="scroll">${html}</div><div class="scale">0分<i></i>${r0(max)}分　空欄は記録なし。右の「平均」は1日を通した平均（丸一日記録した日だけ）</div>`;
+}
+
+// 時刻ごとの平均待ち（太線）と、日ごとの線（細線）
+function lineChart(st, id) {
+  const P = st.profile;
+  if (!P.length) return '<p class="note">記録がありません。</p>';
+  const b0 = P[0].b, b1 = P.at(-1).b, span = b1 - b0 + 1;
+  const X = b => ((b - b0 + 0.5) / span * 100);
+  const max = niceMax(Math.max(10, ...P.map(p => p.max)));
+  const Y = v => 100 - v / max * 100;
+  const path = pts => { let d = '', prev = null; for (const {b, x} of pts) { d += (prev != null && b === prev + 1 ? 'L' : 'M') + X(b).toFixed(2) + ' ' + Y(x).toFixed(2); prev = b; } return d; };
+  const byDate = new Map();
+  for (const p of P) for (const q of p.pts) push(byDate, q.date, {b: p.b, x: q.x});
+  const dayLines = [...byDate.keys()].sort().slice(-40).map(d => `<path class="day" d="${path(byDate.get(d))}"/>`).join('');
+  const meanLine = `<path class="mean" d="${path(P.map(p => ({b: p.b, x: p.mean})))}"/>`;
+  const XM = m => clamp((m / 30 - b0) / span * 100, 0, 100);   // 現地の0時からの分 → 横の位置
+  const edges = [[M.openMed, M.openMed + EDGE_OPEN], [M.closeMed - EDGE_CLOSE, M.closeMed]]
+    .map(([a, b]) => `<rect class="edge" x="${XM(a)}" width="${Math.max(0, XM(b) - XM(a))}" y="0" height="100"/>`).join('');
+  const ystep = [2, 5, 10, 15, 20, 30, 50, 60, 100].find(x => max / x <= 5) || 100;
+  const yt = Array.from({length: Math.floor(max / ystep) + 1}, (_, i) => i * ystep);
+  const grid = yt.map(v => `<line class="gl" x1="0" x2="100" y1="${Y(v)}" y2="${Y(v)}"/>`).join('');
+  const yl = yt.map(v => `<span class="yl" style="top:${Y(v)}%">${v}</span>`).join('');
+  const step = (span > 28 ? 6 : span > 14 ? 4 : 2) * (innerWidth < 600 ? 2 : 1);     // 30分の区切りで数える。狭い画面では間引く
+  let xl = '';
+  for (let b = Math.ceil(b0 / step) * step; b <= b1; b += step) xl += `<span class="xl" style="left:${X(b) - 50 / span}%">${hm(b * 30)}</span>`;
+  return `<div class="lc" id="${id}" role="img" aria-label="時刻ごとの平均待ち。${st.best ? `いちばん空くのは${hm(st.best.b * 30)}ごろ、いちばん混むのは${hm(st.peak.b * 30)}ごろ` : ''}">
+    <div class="plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${edges}${grid}${dayLines}${meanLine}</svg>${yl}${xl}<i class="cross" hidden></i><i class="dot" hidden></i></div></div>
+    <div class="legend"><span><i></i>平均</span><span><i class="d"></i>1日ずつ（${byDate.size > 40 ? '直近40日' : byDate.size + '日'}）</span><span><i class="b e"></i>開園から1時間・閉園前1時間</span><span>縦軸は待ち時間（分）、横は現地の時刻</span></div>`;
+}
+function wireLine(id, st) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const plot = el.querySelector('.plot'), cross = el.querySelector('.cross'), dot = el.querySelector('.dot');
+  const P = st.profile, b0 = P[0].b, span = P.at(-1).b - b0 + 1;
+  const max = niceMax(Math.max(10, ...P.map(p => p.max)));
+  const move = e => {
+    const r = plot.getBoundingClientRect(), f = (e.clientX - r.left) / r.width;
+    const b = b0 + Math.floor(f * span);
+    const p = P.reduce((a, q) => Math.abs(q.b - b) < Math.abs(a.b - b) ? q : a);
+    const x = (p.b - b0 + 0.5) / span * 100;
+    cross.hidden = dot.hidden = false;
+    cross.style.left = dot.style.left = x + '%';
+    dot.style.top = (100 - p.mean / max * 100) + '%';
+    tipShow(`${hm(p.b * 30)}〜${hm(p.b * 30 + 30)}<br><b>平均 ${r0(p.mean)}分</b><br>${p.n}日分。いちばん短い日 ${r0(p.min)}分、長い日 ${r0(p.max)}分`, e);
+  };
+  plot.addEventListener('pointermove', move);
+  plot.addEventListener('pointerdown', move);
+  plot.addEventListener('pointerleave', () => { cross.hidden = dot.hidden = true; tipHide(); });
+}
+function profileTable(st) {
+  return `<details><summary>時刻ごとの数字を表で見る</summary><div class="scroll"><table class="tbl"><thead><tr><th>時刻</th><th class="n">平均</th><th class="n">短い日</th><th class="n">長い日</th><th class="n">日数</th></tr></thead><tbody>`
+    + st.profile.map(p => `<tr><td>${hm(p.b * 30)}〜${hm(p.b * 30 + 30)}</td><td class="n">${r0(p.mean)}分</td><td class="n">${r0(p.min)}分</td><td class="n">${r0(p.max)}分</td><td class="n">${p.n}</td></tr>`).join('')
+    + '</tbody></table></div></details>';
+}
+
+function wdBars(st) {
+  const max = niceMax(Math.max(10, ...st.wdays.map(w => w.mean || 0)));
+  const bars = st.wdays.map((w, i) => w.n
+    ? `<div class="b" data-tip="${WD[i]}曜<br><b>1日の平均 ${r0(w.mean)}分</b>（${w.n}日分）"><em style="bottom:calc(${w.mean / max * 100}% + 2px)">${r0(w.mean)}</em><i style="height:${w.mean / max * 100}%"></i></div>`
+    : `<div class="b na" data-tip="${WD[i]}曜はまだ記録がありません"></div>`).join('');
+  const axis = st.wdays.map((w, i) => `<span class="${i >= 5 ? 'we' : ''}">${WD[i]}<small>${w.n ? w.n + '日' : 'なし'}</small></span>`).join('');
+  return `<div class="wd"><div class="bars" role="img" aria-label="曜日ごとの1日の平均待ち">${bars}</div><div class="axis">${axis}</div></div>`;
+}
+function dayBars(st) {
+  const ds = st.daily;
+  if (!ds.length) return '<p class="note">丸一日記録した日がまだありません。</p>';
+  const max = niceMax(Math.max(10, ...ds.map(d => d.x)));
+  const every = Math.ceil(ds.length / 12);
+  const bars = ds.map(d => `<div class="b" data-tip="${md(d.date)}（${WD[d.wd]}）<br><b>平均 ${r0(d.x)}分</b>"><i class="${d.wd >= 5 ? '' : 'w'}" style="height:${d.x / max * 100}%"></i></div>`).join('');
+  const axis = ds.map((d, i) => `<span class="${d.wd >= 5 ? 'we' : ''}">${i % every === 0 ? md(d.date) : ''}</span>`).join('');
+  return `<div class="days"><div class="bars" role="img" aria-label="日ごとの1日の平均待ち">${bars}</div><div class="axis">${axis}</div></div>
+    <div class="legend"><span><i class="b w"></i>平日</span><span><i class="b"></i>土日</span><span>最大 ${max}分</span></div>`;
+}
+// 止まり始めた時刻（1時間ごと）。突然のものと、決まった時刻のものを積む
+function stopHourBars(list, h0, h1) {
+  const by = new Map();
+  for (const s of list) push(by, Math.floor(s.start / 60), s);
+  const hs = [...by.keys()];
+  if (!list.length) return '<p class="note">この期間に止まった記録はありません。</p>';
+  h0 = Math.min(h0 ?? 99, ...hs); h1 = Math.max(h1 ?? 0, ...hs);
+  const cnt = h => { const a = by.get(h) || []; return {s: a.filter(x => !x.sched).length, k: a.filter(x => x.sched).length}; };
+  const max = Math.max(1, ...Array.from({length: h1 - h0 + 1}, (_, i) => { const c = cnt(h0 + i); return c.s + c.k; }));
+  let bars = '', axis = '';
+  for (let h = h0; h <= h1; h++) {
+    const c = cnt(h), tot = c.s + c.k;
+    bars += `<div class="b" data-tip="${h}時台に止まった<br><b>突然 ${c.s}回</b>、決まった時刻 ${c.k}回">${tot ? `<em style="bottom:calc(${tot / max * 100}% + 2px)">${c.s || ''}</em>` : ''}${c.k ? `<i class="s" style="height:${c.k / max * 100}%"></i>` : ''}${c.s ? `<i style="height:${c.s / max * 100}%;${c.k ? 'border-radius:0' : ''}"></i>` : ''}</div>`;
+    axis += `<span>${(h - h0) % 2 === 0 ? h : ''}</span>`;
+  }
+  return `<div class="bars" role="img" aria-label="止まり始めた時刻ごとの回数">${bars}</div><div class="axis">${axis}</div>
+    <div class="legend"><span><i class="b"></i>突然（棒の上の数）</span><span><i class="b s"></i>決まった時刻</span><span>横は止まった時刻（時）</span></div>`;
+}
+
+// ── パーク全体 ───────────────────────────────────────
+function parkSection() {
+  const st = M.parkSt, sudden = M.stops.list.filter(s => !s.sched);
+  const opRideDays = [...M.stops.opDays.values()].reduce((a, b) => a + b, 0);
+  const [h0, h1] = M.hourSpan;
+  const top = M.rides.filter(r => r.ss.sudden.length).sort((a, b) => b.ss.perDay - a.ss.perDay || b.ss.sudden.length - a.ss.sudden.length).slice(0, 10);
+  const tmax = Math.max(0.01, ...top.map(r => r.ss.perDay));
+  const say = [];
+  if (st.openAvg != null) say.push(`パーク全体の平均待ちは、開園から1時間が${r0(st.openAvg)}分、閉園前1時間が${r0(st.closeAvg)}分です。`);
+  if (st.peak) say.push(`そのあいだの日中は<b>${hm(st.peak.b * 30)}ごろ</b>がいちばん混み（平均${r0(st.peak.mean)}分）、${st.best ? `前後より空くのは<b>${hm(st.best.b * 30)}ごろ</b>です（平均${r0(st.best.mean)}分）。` : '途中で目立って空く時刻はありません。'}`);
+  if (st.wdMax >= 0) say.push(`曜日では${WD[st.wdMax]}曜がいちばん混み、${WD[st.wdMin]}曜がいちばん空いていました。${minN(st) < 3 ? `ただ、曜日ごとの記録はまだ${nRange(st)}なので、たまたまの差かもしれません。` : ''}`);
+  else say.push('曜日の違いは、ちがう曜日の記録が2日分以上たまると出ます。');
+  return `<section aria-labelledby="hPark">
+    <h1 id="hPark">${esc(park.name)}</h1>
+    <p class="lead">${say.join('')}</p>
+    <dl class="tiles">
+      <div class="tile"><dt>平均待ち</dt><dd>${r0(st.avg)}<small>分</small></dd><dd class="s">営業中のアトラクションの平均</dd></div>
+      <div class="tile"><dt>開園から1時間</dt><dd>${r0(st.openAvg)}<small>分</small></dd><dd class="s">この時間の平均待ち</dd></div>
+      <div class="tile"><dt>日中に空く時刻</dt><dd>${st.best ? hm(st.best.b * 30) : 'なし'}</dd><dd class="s">${st.best ? `30分間の平均 ${r0(st.best.mean)}分` : '前後より空く時刻がない'}</dd></div>
+      <div class="tile"><dt>突然止まった回数</dt><dd>${r1(sudden.length / M.days.length)}<small>回/日</small></dd><dd class="s">パーク全体で ${sudden.length}回（決まった時刻のものを除く）</dd></div>
+      <div class="tile"><dt>集計した日</dt><dd>${M.days.length}<small>日</small></dd><dd class="s">丸一日記録したのは ${M.full}日</dd></div>
+    </dl>
+    <p class="note">営業時間は <a href="https://themeparks.wiki/" rel="noopener">ThemeParks.wiki</a> の予定の通常営業の時間で、アーリーエントリーや別チケットのイベントの時間は集計に入れていません（Powered by ThemeParks.wiki）。${M.fromRec ? `予定を読めなかった${M.fromRec}日は、記録から割り出した営業時間を使っています。` : ''}「日中」は、開園から1時間と閉園前1時間を除いた時間です。</p>
+    <div class="card"><h2>曜日と時刻で見る混み具合</h2><p class="sub">パーク全体の平均待ち（分）。色が濃いほど混んでいます。ます目に触れると日数が出ます。</p>${heatmap(st)}</div>
+    ${busySection()}
+    <div class="two">
+      <div class="card"><h2>曜日ごとの平均待ち</h2><p class="sub">1日を通した平均（分）。下の数字は記録した日数です。</p>${wdBars(st)}</div>
+      <div class="card"><h2>日ごとの平均待ち</h2><p class="sub">丸一日記録した日だけ。</p>${dayBars(st)}</div>
+    </div>
+    <div class="two">
+      <div class="card"><h2>止まりやすい時刻</h2><p class="sub">パーク全体で、アトラクションが止まり始めた時刻（${M.days.length}日分）。営業中のアトラクションが多い昼ほど、回数も多くなります。</p>${stopHourBars(M.stops.list, h0, h1)}</div>
+      <div class="card"><h2>よく突然止まるアトラクション</h2><p class="sub">運営した日1日あたりの回数。名前を押すとくわしく出ます。</p>
+        ${top.length ? `<div class="rank">${top.map(r => `<span class="nm"><button type="button" data-ride="${r.id}">${esc(r.name)}</button></span><span class="tr"><i style="width:${r.ss.perDay / tmax * 100}%"></i></span><span class="v">${r1(r.ss.perDay)}回/日${r.ss.dur != null ? `・平均${r0(r.ss.dur)}分` : ''}</span>`).join('')}</div>` : '<p class="note">この期間に突然止まったアトラクションはありません。</p>'}
+        <p class="note">アトラクションが運営した日を合わせると ${opRideDays}日分です。</p></div>
+    </div>
+  </section>`;
+}
+// 平均待ちの長い順に10まで。60分以上だった時間の割合、上位5に入った日数、混み方の型を添える
+function busySection() {
+  const list = M.ranked.slice(0, 10);
+  if (!list.length) return '';
+  const max = list[0].st.avg;
+  const rows = list.map((r, i) => `<li><span class="no">${i + 1}</span><div class="bd">
+      <div class="nm"><button type="button" data-ride="${r.id}">${esc(r.name)}</button>${typeTags(r)}</div>
+      <div class="tr"><i style="width:${r.st.avg / max * 100}%"></i><b>${r0(r.st.avg)}分</b></div>
+      <div class="v">60分以上の時間 ${Math.round(r.st.long60 * 100)}%・長いときは${r0(r.st.p90)}分ほど${r.topOf ? `・上位${TOP_N}に${r.topOf}日のうち${r.top}日` : ''}</div></div></li>`).join('');
+  return `<div class="card"><h2>混みやすいアトラクション</h2>
+    <p class="sub">この期間の平均待ちが長い順。待ち時間は「来る人の多さ」を「1時間に乗れる人数」で割ったものなので、たくさん乗せられるアトラクションは、人気でも待ちが短く出ます。印に触れると決め方が出ます。</p>
+    <ol class="busy">${rows}</ol></div>`;
+}
+const minN = st => Math.min(...st.wdays.filter(w => w.n).map(w => w.n));
+const maxN = st => Math.max(...st.wdays.filter(w => w.n).map(w => w.n));
+const nRange = st => minN(st) === maxN(st) ? `${minN(st)}日分` : `${minN(st)}〜${maxN(st)}日分`;
+
+// ── アトラクションごと ───────────────────────────────
+function rideSay(r) {
+  const st = r.st, ss = r.ss, out = [];
+  if (st.zero) out.push('待ち時間を出していないアトラクションです（記録ではずっと0分）。');
+  else {
+    out.push(`この期間の平均は<b>${r0(st.avg)}分</b>で、平均待ちの長さはパークの${M.ranked.length}のうち<b>${r.rank}位</b>です。`);
+    if (st.long60 != null) out.push(`営業中の${Math.round(st.long60 * 100)}%の時間が60分以上で、長いときは${r0(st.p90)}分ほどになります。${r.topOf ? `丸一日記録した${r.topOf}日のうち${r.top}日は、1日の平均がパークの上位${TOP_N}に入っています。` : ''}`);
+    if (st.openAvg != null || st.closeAvg != null) out.push(`開園から1時間は平均${r0(st.openAvg)}分、閉園前1時間は平均${r0(st.closeAvg)}分です。`);
+    if (st.peak) out.push(`そのあいだの日中では、いちばん混むのが<b>${hm(st.peak.b * 30)}〜${hm(st.peak.b * 30 + 30)}</b>（平均${r0(st.peak.mean)}分）。${st.best ? `前後より空くのは<b>${hm(st.best.b * 30)}〜${hm(st.best.b * 30 + 30)}</b>です（平均${r0(st.best.mean)}分）。` : '途中で目立って空く時刻はありません。'}`);
+    if (st.weekend) out.push(`土日の平均は平日の${r1(st.weekend.ratio)}倍です（土日${st.weekend.nWe}日・平日${st.weekend.nWk}日）。`);
+    if (st.wdMax >= 0) out.push(`曜日では${WD[st.wdMax]}曜が長く（平均${r0(st.wdays[st.wdMax].mean)}分）、${WD[st.wdMin]}曜が短めでした（平均${r0(st.wdays[st.wdMin].mean)}分）。${minN(st) < 3 ? `曜日ごとの記録はまだ${nRange(st)}です。` : ''}`);
+  }
+  const op = M.stops.opDays.get(r.id) || 0;
+  if (ss.sudden.length) {
+    out.push(`突然止まったのは<b>${op}日のうち${ss.days}日、合わせて${ss.sudden.length}回</b>でした（1日あたり${r1(ss.perDay)}回）。`);
+    const often = ss.topHour != null ? `${ss.topHour}時台に止まることが多く（${ss.topHourN}回）` : '';
+    const dur = ss.dur != null ? `止まっていた時間は平均${durText(Math.round(ss.dur))}でした。` : '';
+    out.push(often && dur ? `${often}、${dur}` : often ? `${often}なっています。` : dur);
+    if (ss.nBack >= 2 && !st.zero) out.push(Math.abs(ss.diff) < 1
+      ? `再開したときの待ちは、止まる前とほとんど変わりませんでした（${ss.nBack}回の平均）。`
+      : `再開したときの待ちは、止まる前より平均${r0(Math.abs(ss.diff))}分${ss.diff < 0 ? '短く' : '長く'}なっていました（${ss.nBack}回の平均）。`);
+  } else if (op) out.push(`この期間（${op}日）に突然止まった記録はありません。`);
+  if (ss.sched.length) out.push(`このほか、毎日ほぼ同じ時刻に止まった回が${ss.sched.length}回あります（${[...new Set(ss.sched.map(s => hm(Math.round(s.start / 15) * 15)))].slice(0, 4).join('・')}ごろ）。パレードやショーの間の休止など、予定どおりの休止とみられます。`);
+  return out.join('');
+}
+function stopTable(ss) {
+  const all = [...ss.sudden, ...ss.sched].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.start - a.start);
+  if (!all.length) return '';
+  const rows = all.slice(0, 30).map(s => `<tr><td>${md(s.date)}（${WD[s.wd]}）</td><td class="n">${hm(s.start)}</td><td class="n">${s.end ? `閉園まで（${durText(s.dur)}）` : durText(s.dur)}</td><td class="n">${s.wb ?? '—'}分 → ${s.end ? '再開せず' : (s.wa ?? '—') + '分'}</td><td>${s.sched ? '<span class="tag s">決まった時刻</span>' : '<span class="tag">突然</span>'}</td></tr>`).join('');
+  return `<h3>止まった記録（新しい順${all.length > 30 ? '、30回まで' : ''}）</h3><div class="scroll"><table class="tbl"><thead><tr><th>日付</th><th class="n">止まった時刻</th><th class="n">止まっていた時間</th><th class="n">待ち（前 → 再開時）</th><th>種類</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function rideSection() {
+  const sorted = [...M.rides].sort((a, b) => a.name.localeCompare(b.name));
+  const r = M.byId.get(rideId) || M.rides.slice().sort((a, b) => (b.st.avg || 0) - (a.st.avg || 0))[0];
+  if (!r) return '';
+  rideId = r.id;
+  const all = [...r.ss.sudden, ...r.ss.sched];
+  return `<section aria-labelledby="hRide" id="ride">
+    <h2 id="hRide">アトラクションごとに見る</h2>
+    <div class="pick"><label for="ridePick" class="span">アトラクション</label><select id="ridePick">${sorted.map(x => `<option value="${x.id}"${x.id === r.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select><span class="span">下の一覧の行を押しても選べます</span></div>
+    <div class="rhead"><h3>${esc(r.name)}</h3><span class="land">${esc(r.land || '')}</span>${r.types.length ? `<span class="types">${typeTags(r)}</span>` : ''}</div>
+    <p class="say">${rideSay(r)}</p>
+    <div class="card"><h2>時刻ごとの平均待ち</h2><p class="sub">30分ごとの平均。細い線は1日ずつの動きで、太い線がその平均です。灰色の帯（開園から1時間と閉園前1時間）は、空く・混む時刻を選ぶときに外しています。</p>${lineChart(r.st, 'rideLine')}${profileTable(r.st)}</div>
+    <div class="two">
+      <div class="card"><h2>曜日ごとの平均待ち</h2><p class="sub">1日を通した平均（分）。丸一日記録した日だけで出しています。</p>${wdBars(r.st)}</div>
+      <div class="card"><h2>止まった時刻</h2><p class="sub">止まり始めた時刻ごとの回数（${M.stops.opDays.get(r.id) || 0}日運営したうち）。</p>${stopHourBars(all, ...M.hourSpan)}</div>
+    </div>
+    <div class="card"><h2>曜日と時刻で見る待ち時間</h2><p class="sub">このアトラクションの平均待ち（分）。</p>${heatmap(r.st)}</div>
+    ${stopTable(r.ss)}
+  </section>`;
+}
+
+// ── 一覧 ─────────────────────────────────────────────
+const COLS = [
+  {k: 'name', t: 'アトラクション', v: r => r.name, dir: 1},
+  {k: 'avg', t: '平均待ち', v: r => r.st.zero ? -1 : r.st.avg ?? -1, n: 1},
+  {k: 'long', t: '60分以上', v: r => r.st.zero ? -1 : r.st.long60 ?? -1, n: 1},
+  {k: 'top', t: `上位${TOP_N}`, v: r => r.topOf ? r.top / r.topOf + r.top / 1000 : -1, n: 1},
+  {k: 'open', t: '開園1時間', v: r => r.st.zero ? 999 : r.st.openAvg ?? 999, n: 1, dir: 1},
+  {k: 'best', t: '空く時刻', v: r => r.st.best ? r.st.best.b : 99, n: 1, dir: 1},
+  {k: 'peak', t: '混む時刻', v: r => r.st.peak ? r.st.peak.b : 99, n: 1, dir: 1},
+  {k: 'wd', t: '混む曜日', v: r => r.st.wdMax < 0 ? 9 : r.st.wdMax, dir: 1},
+  {k: 'stop', t: '突然止まる', v: r => r.ss.perDay, n: 1},
+  {k: 'dur', t: '止まっていた時間', v: r => r.ss.dur ?? -1, n: 1},
+];
+function tableSection() {
+  const col = COLS.find(c => c.k === sortKey) || COLS[1];
+  const rows = [...M.rides].sort((a, b) => {
+    const x = col.v(a), y = col.v(b);
+    return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir || a.name.localeCompare(b.name);
+  });
+  const head = COLS.map(c => `<th${c.n ? ' class="n"' : ''} aria-sort="${c.k === sortKey ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${c.k}">${c.t}</button></th>`).join('');
+  const body = rows.map(r => {
+    const st = r.st, z = st.zero;
+    return `<tr data-ride="${r.id}" tabindex="0" aria-selected="${r.id === rideId}"${z ? ' class="zero"' : ''}>
+      <td>${esc(r.name)}<small>${esc(r.land || '')}</small>${r.types.length ? `<span class="types">${typeTags(r)}</span>` : ''}</td>
+      <td class="n">${z ? '表示なし' : r0(st.avg) + '分'}</td>
+      <td class="n">${!z && st.long60 != null ? Math.round(st.long60 * 100) + '%' : '—'}</td>
+      <td class="n">${r.topOf ? `${r.top}<small>${r.topOf}日のうち</small>` : '—'}</td>
+      <td class="n">${!z && st.openAvg != null ? r0(st.openAvg) + '分' : '—'}</td>
+      <td class="n">${!z && st.best ? `${hm(st.best.b * 30)}<small>${r0(st.best.mean)}分</small>` : '—'}</td>
+      <td class="n">${!z && st.peak ? `${hm(st.peak.b * 30)}<small>${r0(st.peak.mean)}分</small>` : '—'}</td>
+      <td>${!z && st.wdMax >= 0 ? WD[st.wdMax] + '曜' : '—'}</td>
+      <td class="n">${r.ss.sudden.length ? r1(r.ss.perDay) + '回/日' : '0'}</td>
+      <td class="n">${r.ss.dur != null ? '平均' + durText(Math.round(r.ss.dur)) : '—'}</td></tr>`;
+  }).join('');
+  return `<section aria-labelledby="hList">
+    <h2 id="hList">アトラクションの一覧</h2>
+    <p class="lead">見出しを押すと並べ替え、行を押すと上にくわしく出ます。「60分以上」は営業中のうち待ちが60分以上だった時間の割合、「上位${TOP_N}」は丸一日記録した日のうち、1日の平均待ちがパークの上位${TOP_N}に入った日数です。名前の下の印は混み方の型で、触れると決め方が出ます。「開園1時間」は開園から1時間の平均待ちです。「混む時刻」は、開園から1時間と閉園前1時間を除いた日中で、30分ごとの平均がいちばん長い時刻です。「空く時刻」は、日中で前後の時刻より待ちが短くなるところのうち、いちばん短い時刻です（ないときは —）。小さい数字はその30分の平均です。</p>
+    <div class="card scroll"><table class="tbl rides"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+  </section>`;
+}
+
+// ── 全体の流れ ───────────────────────────────────────
+function renderTabs() {
+  const cities = [...new Set(PARKS.map(p => p.city))];
+  $('#tabs').innerHTML = cities.map(c => `<div class="city"><small>${c}</small><div>` + PARKS.filter(p => p.city === c)
+    .map(p => `<a href="#${p.key}" aria-label="${esc(p.name)}"${p === park ? ' aria-current="page"' : ''}>${esc(p.tab)}</a>`).join('') + '</div></div>').join('');
+  $('#tabs [aria-current]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  $('#toBoard').href = `./#${park.key}`;
+}
+function renderPeriod() {
+  for (const b of document.querySelectorAll('#period .btn')) b.setAttribute('aria-pressed', b.dataset.p === period);
+}
+function render(keepScroll) {
+  const y = scrollY;
+  if (!M) {
+    $('#out').innerHTML = '<div class="msg">このパークはまだ集計した日がありません。記録が丸一日たまると、翌日から出ます。</div>';
+    $('#span').textContent = '';
+    return;
+  }
+  $('#span').textContent = `${md(M.first)}〜${md(M.last)} の ${M.days.length}日分（パーク現地の日付）`;
+  $('#out').innerHTML = parkSection() + rideSection() + tableSection();
+  if (M.byId.has(rideId)) wireLine('rideLine', M.byId.get(rideId).st);
+  if (keepScroll) scrollTo(0, y);
+}
+async function show() {
+  const [k, rid] = decodeURIComponent(location.hash.slice(1)).split('/');
+  const key = RESORT_FIRST[k] || k;
+  const last = store.anPark || RESORT_FIRST[store.park] || store.park;
+  const p = PARKS.find(x => x.key === key) || PARKS.find(x => x.key === last) || PARKS[0];
+  const samePark = p === park;
+  park = p; store.anPark = p.key; save();
+  if (rid) rideId = rid; else if (!samePark) rideId = null;
+  renderTabs(); renderPeriod();
+  document.title = `${p.name}の分析 | パーク待ち時間の分析`;
+  if (!samePark) $('#out').innerHTML = '<div class="msg">読み込み中…</div>';
+  try {
+    const data = await loadPark(p);
+    if (park !== p) return;  // 読み込み中に別のパークに切り替わった
+    M = analyze(data);
+    render(samePark);
+    if (rid && !samePark) $('#ride')?.scrollIntoView();
+  } catch (e) {
+    console.error(e);
+    $('#out').innerHTML = `<div class="msg">集計を読み込めませんでした（${esc(e.message)}）。時間をおいて開き直してください。</div>`;
+  }
+}
+function selectRide(id, scroll) {
+  rideId = id;
+  history.replaceState(null, '', `#${park.key}/${id}`);
+  render(true);
+  if (scroll) $('#ride').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}
+
+// ── 操作 ─────────────────────────────────────────────
+const tip = $('#tip');
+function tipShow(html, e) {
+  tip.innerHTML = html; tip.hidden = false;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + 14, y = e.clientY - h - 12;
+  if (x + w > innerWidth - 8) x = e.clientX - w - 14;
+  if (y < 8) y = e.clientY + 18;
+  tip.style.left = Math.max(8, x) + 'px'; tip.style.top = y + 'px';
+}
+function tipHide() { tip.hidden = true; }
+const hover = e => {
+  if (e.target.closest?.('.lc .plot')) return;
+  const t = e.target.closest?.('[data-tip]');
+  if (t) tipShow(t.dataset.tip, e); else tipHide();
+};
+document.addEventListener('pointermove', hover);
+document.addEventListener('pointerdown', hover);
+document.addEventListener('scroll', tipHide, {passive: true});
+
+$('#out').addEventListener('click', e => {
+  const s = e.target.closest('[data-sort]');
+  if (s) {
+    const c = COLS.find(x => x.k === s.dataset.sort);
+    if (sortKey === c.k) sortDir = -sortDir; else { sortKey = c.k; sortDir = c.dir || -1; }
+    render(true);
+    document.querySelector(`[data-sort="${c.k}"]`)?.focus();
+    return;
+  }
+  const r = e.target.closest('[data-ride]');
+  if (r) selectRide(r.dataset.ride, true);
+});
+$('#out').addEventListener('keydown', e => {
+  const r = e.target.closest('tr[data-ride]');
+  if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); selectRide(r.dataset.ride, true); }
+});
+$('#out').addEventListener('change', e => { if (e.target.id === 'ridePick') selectRide(e.target.value, false); });
+$('#period').addEventListener('click', e => {
+  const b = e.target.closest('[data-p]');
+  if (!b || b.dataset.p === period) return;
+  period = b.dataset.p; store.anPeriod = period; save();
+  renderPeriod();
+  const data = cache.get(park.folder);
+  if (data) { M = analyze(data); render(true); }
+});
+addEventListener('hashchange', show);
+show();
+}
+</script>
+</body>
+</html>

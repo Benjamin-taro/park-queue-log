@@ -25,11 +25,17 @@ jobs:
       - name: Collect wait times
         run: python3 collect.py
 
+      # 分析ページ（analysis.html）が読む集計を、パーク現地で日付が変わったときだけ足す。
+      # 集計に失敗しても、待ち時間の記録はコミットする
+      - name: Update stats
+        run: python3 stats.py
+        continue-on-error: true
+
       - name: Commit data
         run: |
-          git add data
+          git add data stats
           if git diff --cached --quiet; then
-            echo "data/ に変更なし"
+            echo "data/ と stats/ に変更なし"
             exit 0
           fi
           git config user.name "github-actions[bot]"
