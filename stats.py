@@ -23,6 +23,9 @@ STALE = timedelta(minutes=60)    # Queue-Times 側でこれより長く更新さ
 GAP = timedelta(minutes=20)      # 記録がこれより空いたら、その間に止まったかどうかは数えない
 TAIL = timedelta(minutes=60)     # 止まったまま再開しなかったものは、閉園のこれより前に止まったときだけ数える
 
+# 香港の記録に入っているレストラン。待ちはいつも 0分 で、平均待ちが低く出るので集計しない（index.html の RESTAURANTS と同じ）
+RESTAURANTS = {"8287", "8288", "8289", "9010", "16639", "17931", "17932", "17933", "17934"}
+
 
 def utc(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
@@ -31,14 +34,14 @@ def utc(s):
 def read_day(path):
     """1日分の CSV を、取得時刻ごとの {ride_id: (営業中か, 待ち時間)} にする。
 
-    シングルライダーは本体と同じ動きをするので外す。
+    シングルライダーは本体と同じ動きをするので外す。レストランも外す（RESTAURANTS）。
     パリでは夜中に値が固まり、閉園後も「営業中」が残ったことがある（2026-12-19。last_updated が前の晩の23時のまま）。
     そうした古い値は捨てる。
     """
     snaps, rides = {}, {}
     with path.open(encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):
-            if "single rider" in r["ride_name"].lower():
+            if "single rider" in r["ride_name"].lower() or r["ride_id"] in RESTAURANTS:
                 continue
             t = utc(r["fetched_at_utc"])
             try:

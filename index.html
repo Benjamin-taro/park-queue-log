@@ -362,7 +362,7 @@ footer li{margin:4px 0}
 <footer class="band"><div class="wrap">
   <ul>
     <li>表示待ち時間（分）です。Queue-Times.com から5分おきに取った記録を、GitHub の <a id="repoLink" href="#">park-queue-log</a> から読み込み、開いている間も5分ごとに読み直します。</li>
-    <li>休止中のアトラクションは記録上 0分 なので「休止」と出しています。シングルライダーは別の列として並べ、平均といちばん長い待ちの計算からは外しています。</li>
+    <li>休止中のアトラクションは記録上 0分 なので「休止」と出しています。シングルライダーは別の列として並べ、平均といちばん長い待ちの計算からは外しています。香港の記録に入っているレストランも、待ちがいつも 0分 なので同じように外しています。</li>
     <li>「値の更新」は、その値が Queue-Times 側で最後に更新された時刻です。30分以上前のときだけ出します。</li>
     <li>「この日の流れ」の営業時間の予定は、<a href="https://themeparks.wiki/" rel="noopener">ThemeParks.wiki</a> から開くたびに読み込んでいます（Powered by ThemeParks.wiki）。予定はパークの発表をそのまま写したものとは限りません。</li>
     <li>「記録では」の時間は、アトラクションの3割以上が「営業中」だった時間です。予定より少し遅れて出ます。予定が読めないときは、こちらを営業時間として使います。</li>
@@ -489,6 +489,8 @@ const hm = (tz, ms) => fmt(tz, {hour:'2-digit', minute:'2-digit'}).format(ms);
 const ymd = (tz, ms = Date.now()) => new Intl.DateTimeFormat('en-CA', {timeZone: tz, year:'numeric', month:'2-digit', day:'2-digit'}).format(ms);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const isSR = name => /single rider/i.test(name);
+// 香港の記録にはレストランも入っていて、待ちはいつも 0分。平均待ちや営業中の数には入れない（ride_id は全パークで重ならない。stats.py の RESTAURANTS と同じ）
+const RESTAURANTS = new Set(['8287', '8288', '8289', '9010', '16639', '17931', '17932', '17933', '17934']);
 const level = w => w < 0 ? '' : w <= 15 ? 'l1' : w <= 40 ? 'l2' : w <= 70 ? 'l3' : 'l4';
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = (() => { try { return JSON.parse(localStorage.getItem('pql') || '{}'); } catch { return {}; } })();
@@ -556,7 +558,7 @@ function build(rows, tz, today, plan = []) {
     const t = r[c.fetched_at_utc];
     let s = bySnap.get(t); if (!s) bySnap.set(t, s = {ms: Date.parse(t), v: new Map()});
     const id = r[c.ride_id];
-    rides.set(id, {id, name: r[c.ride_name], land: r[c.land] || 'その他', sr: isSR(r[c.ride_name]), park: c.park != null ? r[c.park] : undefined});
+    rides.set(id, {id, name: r[c.ride_name], land: r[c.land] || 'その他', sr: isSR(r[c.ride_name]), food: RESTAURANTS.has(id), park: c.park != null ? r[c.park] : undefined});
     s.v.set(id, {open: r[c.is_open] === '1', wait: +r[c.wait_time] || 0, upd: r[c.last_updated]});
   }
   const all = [...bySnap.values()].sort((a, b) => a.ms - b.ms);
@@ -570,7 +572,7 @@ function build(rows, tz, today, plan = []) {
     }
   }
   for (const s of all) {
-    const main = [...s.v.entries()].filter(([id]) => !rides.get(id).sr).map(([, x]) => x);
+    const main = [...s.v.entries()].filter(([id]) => { const r = rides.get(id); return !r.sr && !r.food; }).map(([, x]) => x);
     const open = main.filter(x => x.open);
     s.total = main.length; s.open = open.length;
     s.avg = open.length ? open.reduce((a, x) => a + x.wait, 0) / open.length : null;
@@ -715,7 +717,7 @@ function renderHero() {
   $('#sOpen').innerHTML = s.open ? `${s.open}<small>/ ${s.total}</small>` : 'クローズ';
   $('#sAvg').innerHTML = s.avg != null ? `${Math.round(s.avg)}<small>分</small>` : '—';
   let best = null;
-  for (const [id, x] of s.v) { const r = data.rides.find(r => r.id === id); if (x.open && !r.sr && (!best || x.wait > best.x.wait)) best = {x, r}; }
+  for (const [id, x] of s.v) { const r = data.rides.find(r => r.id === id); if (x.open && !r.sr && !r.food && (!best || x.wait > best.x.wait)) best = {x, r}; }
   $('#sMax').innerHTML = best ? `${best.x.wait}<small>分</small>` : '—';
   $('#sMaxName').textContent = best ? best.r.name + (park.parts ? `（${byKey.get(best.r.park).tab}）` : '') : '';
 }
@@ -779,7 +781,7 @@ function rideCard(r, withLand = sort === 'wait') {
   const vals = data.snaps.map(s => { const x = s.v.get(r.id); return x && x.open ? x.wait : null; });
   const name = r.sr ? r.name.replace(/\s*single rider\s*$/i, '') : r.name;
   return `<article class="ride" data-id="${esc(r.id)}">
-    <div><h4>${esc(name)}</h4>${r.sr ? '<span class="tag">シングルライダー</span>' : ''}${withLand ? `<span class="area">${esc(areaOf(r))}</span>` : ''}</div>
+    <div><h4>${esc(name)}</h4>${r.sr ? '<span class="tag">シングルライダー</span>' : r.food ? '<span class="tag">レストラン</span>' : ''}${withLand ? `<span class="area">${esc(areaOf(r))}</span>` : ''}</div>
     <div class="val"><b class="num"></b><span class="unit">分</span><span class="diff"></span></div>
     <div class="spark"><svg viewBox="0 0 100 34" preserveAspectRatio="none"><path d="${linePath(vals, data.xs, data.maxW, 34)}"/></svg><i class="mark"></i></div>
     <p class="upd"></p>
@@ -923,7 +925,8 @@ function renderSheet() {
   const photo = rs.length && ridePhotos?.[rs[0].id];
   sh.hidden = !rs.length;
   // 分析ページ（analysis.html）は、記録が丸一日たまった日の分を集計している。全パークのときは、そのアトラクションのパークを開く
-  const main = rs.find(r => !r.sr) || rs[0];
+  // レストランは分析ページにないので、リンクを出さない
+  const main = rs.find(r => !r.sr && !r.food) || rs.find(r => !r.food);
   const an = main ? `<a class="anr" href="analysis.html#${main.park || park.key}/${main.id}">曜日・時刻ごとの傾向と、止まった記録を見る →</a>` : '';
   sh.innerHTML = rs.length ? '<button class="btn x" type="button">閉じる ×</button>' + (photo ? ridePhoto(photo) : '') + rs.map(r => rideCard(r, true)).join('') + an : '';
   for (const el of sh.querySelectorAll('.ride')) sheetNodes.push(cardNode(el));

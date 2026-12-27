@@ -804,7 +804,7 @@ export function createBoard3D(box, {onPick, onSpin} = {}) {
     const busy = crowd.busy, near = [], sum = new Map();
     if (s) for (const [id, x] of s.v) {
       const r = w.data.byId.get(id);
-      if (!x.open || !r || r.sr) continue;  // ボードの平均待ちと同じく、シングルライダーは数えない
+      if (!x.open || !r || r.sr || r.food) continue;  // ボードの平均待ちと同じく、シングルライダーとレストランは数えない
       const a = sum.get(r.park) || [0, 0]; a[0] += x.wait; a[1]++; sum.set(r.park, a);
     }
     const all = new Map([...sum].map(([k, [t, n]]) => [k, clamp((t / n - 5) / 55, 0, 1) ** 0.8]));
